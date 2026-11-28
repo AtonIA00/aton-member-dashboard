@@ -7,6 +7,7 @@ import { AtonLogo } from "@/components/brand/AtonLogo";
 import { PeriodPicker } from "@/components/dashboard/PeriodPicker";
 import { TabSwitcher } from "@/components/dashboard/TabSwitcher";
 import { EsteiraPainel } from "./EsteiraPainel";
+import type { HmacParams } from "@/components/dashboard/AdsPerformanceTable";
 import "./esteira.css";
 
 // Dashboard do Aton Launch: a esteira do agente Minha Casa Minha Vida.
@@ -23,6 +24,8 @@ type Props = {
   customFrom?: string;
   customTo?: string;
   esteira: EsteiraDoCore;
+  /** Params assinados do iframe: auth do preview do criativo (clique na miniatura). */
+  hmac: HmacParams;
   adminView: boolean;
 };
 
@@ -31,7 +34,7 @@ function fmtBr(iso: string): string {
   return `${d}/${m}/${y}`;
 }
 
-export async function EsteiraView({ workspaceId, workspaceName, tier, periodKey, customFrom, customTo, esteira, adminView }: Props) {
+export async function EsteiraView({ workspaceId, workspaceName, tier, periodKey, customFrom, customTo, esteira, hmac, adminView }: Props) {
   const range = resolvePeriod(periodKey, customFrom, customTo);
   const ids = [...new Set(esteira.leads.map((l) => l.anuncio_id).filter((x): x is string => !!x))];
 
@@ -80,6 +83,7 @@ export async function EsteiraView({ workspaceId, workspaceName, tier, periodKey,
           dias={diasDoPeriodo(range, esteira.leads)}
           periodo={periodo}
           truncado={esteira.truncado}
+          hmac={{ workspace_id: hmac.workspace_id, user_id: hmac.user_id, timestamp: hmac.timestamp, signature: hmac.signature }}
         />
 
         <footer className="es-rodape">

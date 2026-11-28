@@ -7,7 +7,7 @@ import type { AdsPerfRow, Kpis } from "@/lib/leads";
 import type { Delta } from "@/lib/deltas";
 import type { MetaAdsForTable } from "@/lib/meta-ads";
 
-type HmacParams = {
+export type HmacParams = {
   workspace_id: string;
   user_id: string;
   timestamp: string;
@@ -575,7 +575,8 @@ type AdTuple = MetaAdsForTable["ads"][string];
 // overflow). CLIQUE no thumb → modal com o anúncio REAL via Ad Preview API
 // (vídeo tocável, carrossel navegável). Badge no thumb indica o formato.
 // Sem identidade no Meta → só o ID, como antes.
-function AdIdentity({
+// Exportado também para a esteira do Aton Launch (components/esteira).
+export function AdIdentity({
   idAnuncio,
   meta,
   hmac,

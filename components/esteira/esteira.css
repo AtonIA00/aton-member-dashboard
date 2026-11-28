@@ -129,8 +129,10 @@
 .es-forte { font-weight: 700; }
 .es-tb small { display: block; font-size: 12px; color: var(--es-mu); font-weight: 400; margin-top: 2px; }
 .es-heat { display: inline-block; min-width: 56px; text-align: center; padding: 5px 10px; border-radius: 9px; font-family: var(--es-num); font-weight: 600; font-size: 14px; }
-.es-cri { display: flex; align-items: center; gap: 12px; }
-.es-cri img, .es-cri-s { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; background: var(--es-trilho); flex: none; }
+/* identidade do anúncio (AdIdentity do dashboard padrão): miniatura, nome e id */
+.es-ident { display: flex; flex-direction: column; gap: 4px; min-width: 220px; }
+.es-ident small { margin-top: 0; padding-left: 50px; }
+.es-ident > div:first-child > div:last-child > div:first-child { max-width: 260px; font-size: 13px; color: var(--es-tinta); }
 .es-mais { margin-top: 18px; height: 36px; padding: 0 16px; border-radius: 12px; border: 1px solid #e1e5ec; background: #fff; font: inherit; font-weight: 600; color: var(--es-az); cursor: pointer; }
 
 /* faixa-resumo */
