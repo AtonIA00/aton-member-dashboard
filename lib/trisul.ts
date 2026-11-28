@@ -1,6 +1,6 @@
 import "server-only";
 import { getSupabaseAdmin } from "./supabase/server";
-import { previousRange, type DateRange, type PeriodKey } from "./period";
+import { fimDoDiaBrasilia, inicioDoDiaBrasilia, previousRange, type DateRange, type PeriodKey } from "./period";
 import { computeDelta, type Delta } from "./deltas";
 
 // Camada de dados do painel dedicado da Trisul Parcerias (outbound/reativação).
@@ -276,8 +276,10 @@ async function fetchAtendimentos(
       )
       .order("disparo_at", { ascending: false })
       .range(offset, offset + PAGE - 1);
-    if (range.from) q = q.gte("disparo_at", `${range.from}T00:00:00Z`);
-    if (range.to) q = q.lte("disparo_at", `${range.to}T23:59:59.999Z`);
+    // disparo_at tem horário de verdade: as bordas são as do dia de Brasília,
+    // o mesmo dia em que brtDay() agrupa o disparo.
+    if (range.from) q = q.gte("disparo_at", inicioDoDiaBrasilia(range.from));
+    if (range.to) q = q.lte("disparo_at", fimDoDiaBrasilia(range.to));
     if (filters.campanha) q = q.eq("campanha", filters.campanha);
     if (filters.coordenador) q = q.eq("coordenador_nome", filters.coordenador);
 
