@@ -1,0 +1,126 @@
+// Esteira do Aton Launch (agente Minha Casa Minha Vida) — tipos e constantes.
+// Client-safe: sem 'use client' nem 'server-only', usado nos dois lados.
+//
+// O dashboard padrão mede MQL, agendamento e reunião, que não existem no
+// processo do MCMV. A esteira mede o caminho de verdade, como linha de
+// produção: 11 estações, do lead captado à venda, e onde cada lead está parado.
+// Os leads vêm do Aton Core (lib/esteira/fonte.ts); aqui só se soma e desenha.
+
+export type OrigemEsteira = "formulario" | "whatsapp" | "indicacao" | "sem_origem";
+
+export type LembreteEsteira = {
+  situacao: string;
+  em: string;
+  banner: boolean;
+  /** O lead voltou a escrever depois deste lembrete. */
+  voltou: boolean;
+};
+
+/** Um lead da esteira, como o Core devolve (src/lib/mcmv/esteira-regra.ts do Core). */
+export type LeadEsteira = {
+  id: string;
+  /** Nome que consta no WhatsApp do lead. */
+  nome: string | null;
+  telefone_final: string;
+  criado_em: string;
+  origem: OrigemEsteira;
+  anuncio_id: string | null;
+  faixa_formulario: string | null;
+  /** Uma posição por estação (ESTACOES); quem chegou a uma passou pelas anteriores. */
+  estacoes: boolean[];
+  humano: boolean;
+  desfecho: string | null;
+  renda: number | null;
+  financiamento: number | null;
+  docs_aceitos: number;
+  docs_total: number;
+  doc_da_vez: string | null;
+  primeira_entrada_em: string | null;
+  ultima_entrada_em: string | null;
+  simulado_em: string | null;
+  aceitou_em: string | null;
+  primeiro_doc_em: string | null;
+  proximo_lembrete_em: string | null;
+  lembretes: LembreteEsteira[];
+  duvidas: number;
+  turnos: number;
+  custo_ia_usd: number;
+  latencias_ms: number[];
+};
+
+export type FaseEsteira = "Atendimento" | "Documentos" | "Venda";
+
+export const ESTACOES: { nome: string; fase: FaseEsteira }[] = [
+  { nome: "Lead captado", fase: "Atendimento" },
+  { nome: "Conversa iniciada", fase: "Atendimento" },
+  { nome: "Renda informada", fase: "Atendimento" },
+  { nome: "Perguntas completas", fase: "Atendimento" },
+  { nome: "Simulação entregue", fase: "Atendimento" },
+  { nome: "Aceitou enviar documentos", fase: "Documentos" },
+  { nome: "Primeiro documento", fase: "Documentos" },
+  { nome: "Documentos completos", fase: "Documentos" },
+  { nome: "Crédito aprovado", fase: "Venda" },
+  { nome: "Visita", fase: "Venda" },
+  { nome: "Venda", fase: "Venda" },
+];
+
+/** Índices das estações, para o código não espalhar número solto. */
+export const E = { lead: 0, conversa: 1, renda: 2, perguntas: 3, simulacao: 4, aceite: 5, documento: 6, completos: 7, aprovado: 8, visita: 9, venda: 10 } as const;
+
+/** Cor por fase (categoria, não estado): família "a" do Design System de dashboards. */
+export const COR_FASE: Record<FaseEsteira, string> = { Atendimento: "#0057FF", Documentos: "#00B4F0", Venda: "#0B2E24" };
+
+/**
+ * METAS INICIAIS da esteira (Murillo, 28/11/2026: "coloque as metas que você acha saudável em nossa
+ * operação; depois reavaliamos com mais dados"). Cada taxa é sobre a estação anterior da faixa.
+ * Base: os primeiros 26 leads (26 a 28/11) deram conversa 73%, simulação 58%, aceite 55% e primeiro
+ * documento 50%. O mínimo fica perto do que a operação já faz; o ideal é o próximo degrau.
+ * Reavaliar com pelo menos 200 leads.
+ */
+export const METAS = {
+  /** Leads por dia, com a verba de lançamento. */
+  leadsPorDia: { min: 10, ideal: 15 },
+  /** % dos leads captados que escrevem no WhatsApp (o formulário depende da abertura do agente). */
+  conversa: { min: 65, ideal: 80 },
+  /** % de quem iniciou conversa e recebeu a simulação. */
+  simulacao: { min: 55, ideal: 70 },
+  /** % de quem recebeu a simulação e aceitou enviar documentos. */
+  aceite: { min: 50, ideal: 65 },
+  /** % de quem aceitou e mandou o primeiro documento. */
+  primeiroDocumento: { min: 50, ideal: 70 },
+} as const;
+
+/** Faixas de renda da família, as mesmas do quadro do agente. */
+export const FAIXAS_RENDA: { chave: string; rotulo: string; de: number; ate: number }[] = [
+  { chave: "ate_3500", rotulo: "até R$ 3.500", de: 0, ate: 3500 },
+  { chave: "3500_6500", rotulo: "R$ 3.500 a 6.500", de: 3500, ate: 6500 },
+  { chave: "6500_8000", rotulo: "R$ 6.500 a 8.000", de: 6500, ate: 8000 },
+  { chave: "8000_13000", rotulo: "R$ 8.000 a 13.000", de: 8000, ate: 13001 },
+  { chave: "acima_13000", rotulo: "acima de R$ 13.000", de: 13001, ate: Infinity },
+];
+
+export const ROTULO_ORIGEM: Record<OrigemEsteira, string> = {
+  formulario: "Formulário",
+  whatsapp: "WhatsApp",
+  indicacao: "Indicação",
+  sem_origem: "Sem origem",
+};
+
+export const ROTULO_SITUACAO_LEMBRETE: Record<string, string> = {
+  nunca_respondeu: "Não respondeu à abertura",
+  perguntas: "Parou nas perguntas",
+  simulacao: "Recebeu a simulação",
+  primeiro_documento: "Aceitou e não mandou documento",
+  documentos: "Parou no meio dos documentos",
+  programado: "Pediu para chamar depois",
+};
+
+export type FiltrosEsteira = {
+  origem: OrigemEsteira | "";
+  anuncio: string;
+  renda: string; // chave de FAIXAS_RENDA, "nao_disse" ou ""
+  fase: FaseEsteira | "";
+  situacao: "" | "esteira" | "corretor" | "saiu";
+};
+
+export const FILTROS_VAZIOS: FiltrosEsteira = { origem: "", anuncio: "", renda: "", fase: "", situacao: "" };

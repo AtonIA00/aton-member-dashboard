@@ -1,6 +1,6 @@
 import { checkDashboardAccess, isSuperAdmin } from "@/lib/access";
 import { validateUchatSignature } from "@/lib/hmac";
-import { parsePeriodKey } from "@/lib/period";
+import { parsePeriodKey, resolvePeriod } from "@/lib/period";
 import { parseFilters } from "@/lib/filters";
 import { InvalidAccess } from "@/components/InvalidAccess";
 import { UpsellScreen } from "@/components/UpsellScreen";
@@ -10,6 +10,8 @@ import { isRetornoComercialEnabled } from "@/lib/retorno-comercial/source";
 import { isLeadExcludeAllowed } from "@/lib/lead-exclusions";
 import { isTrisulWorkspace } from "@/lib/trisul";
 import { TrisulView } from "@/components/trisul/TrisulView";
+import { getEsteira, isEsteiraWorkspace } from "@/lib/esteira/fonte";
+import { EsteiraView } from "@/components/esteira/EsteiraView";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -92,6 +94,28 @@ export default async function Page({
         adminView={access.superadminBypass}
       />
     );
+  }
+
+  // Aton Launch (agente Minha Casa Minha Vida): a aba Dashboard é a esteira do
+  // agente, lida do Aton Core, no lugar de MQL, agendamento e reunião, que não
+  // existem nesse processo. A aba TON segue no dashboard padrão. Se o Core não
+  // responder, a página cai no dashboard padrão em vez de mostrar esteira vazia.
+  if (tab !== "ton" && isEsteiraWorkspace(hmac.workspaceId)) {
+    const esteira = await getEsteira(hmac.workspaceId, resolvePeriod(periodKey, customFrom, customTo));
+    if (esteira) {
+      return (
+        <EsteiraView
+          workspaceId={hmac.workspaceId}
+          workspaceName={workspaceName || "Aton Launch"}
+          tier={access.tier}
+          periodKey={periodKey}
+          customFrom={customFrom}
+          customTo={customTo}
+          esteira={esteira}
+          adminView={access.superadminBypass}
+        />
+      );
+    }
   }
 
   return (
