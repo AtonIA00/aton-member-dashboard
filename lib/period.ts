@@ -3,9 +3,17 @@
 // contra o campo `data` da terrace360 (que vem como timestamptz mas só
 // usamos a parte de data).
 //
-// Decisão: comparação client-side em UTC. A coluna `data` na terrace360 vem
-// como "2026-05-11 00:00:00+00" — sempre meia-noite UTC. Comparar com
-// strings YYYY-MM-DD funciona pra todos os presets sem timezone math.
+// A coluna `data` da terrace360 guarda o DIA do lead no calendário de Brasília,
+// em dois formatos: meia-noite UTC ("2026-05-11 00:00:00+00", leads do builder)
+// e meia-noite de Brasília ("2026-11-27 03:00:00+00", leads gravados pelo Core).
+// Nos dois, os 10 primeiros caracteres em UTC são o dia de Brasília, então a
+// comparação por string YYYY-MM-DD funciona sem conta de fuso.
+//
+// O que PRECISA de fuso é saber que dia é "hoje": o servidor roda em UTC e, das
+// 21h à meia-noite de Brasília, o dia em UTC já é o seguinte. Em 27/11/2026,
+// às 21h04, "Hoje" mostrou 0 leads com 6 leads do dia no banco. Por isso o dia
+// corrente vem de hojeEmBrasilia(), e a aritmética de datas segue em UTC sobre
+// esse dia.
 
 export type PeriodKey =
   | "all"
@@ -51,9 +59,28 @@ export type DateRange = {
   to: string | null;
 };
 
+/** Fuso do produto: todo assinante opera no horário de Brasília. */
+export const FUSO = "America/Sao_Paulo";
+
+/** O dia de hoje no calendário de Brasília, YYYY-MM-DD. */
+export function hojeEmBrasilia(agora: Date = new Date()): string {
+  // en-CA formata como YYYY-MM-DD.
+  return new Intl.DateTimeFormat("en-CA", { timeZone: FUSO, year: "numeric", month: "2-digit", day: "2-digit" }).format(agora);
+}
+
+/**
+ * Bordas de um dia de Brasília para filtrar coluna com horário DE VERDADE
+ * (ex.: disparo_at). Brasília é UTC-3, sem horário de verão desde 2019.
+ * NÃO usar na coluna `data` da terrace360, que é só o dia (ver o topo).
+ */
+export const inicioDoDiaBrasilia = (dia: string) => `${dia}T00:00:00-03:00`;
+export const fimDoDiaBrasilia = (dia: string) => `${dia}T23:59:59.999-03:00`;
+
 export function isoDay(d: Date): string {
-  // Sempre formato UTC YYYY-MM-DD (sem horário). Garante consistência com
-  // o `data` da terrace360 que vem meia-noite UTC.
+  // Formata em UTC um Date que representa um DIA (meia-noite UTC), como os
+  // criados por parseIsoDay. Para o dia de hoje use hojeEmBrasilia():
+  // isoDay(new Date()) devolve o dia em UTC, que das 21h à meia-noite de
+  // Brasília já é o dia seguinte.
   const y = d.getUTCFullYear();
   const m = String(d.getUTCMonth() + 1).padStart(2, "0");
   const day = String(d.getUTCDate()).padStart(2, "0");
@@ -69,17 +96,21 @@ export function parsePeriodKey(v: string | null | undefined): PeriodKey {
 }
 
 /**
- * Resolve preset → range concreto pra hoje. Datas em UTC.
+ * Resolve preset → range concreto pra hoje, no calendário de Brasília.
  * `all` retorna {from: null, to: null} (sem filtro).
  * `custom` retorna {from: null, to: null} se fromIso/toIso não vierem.
+ * `agora` existe para teste (padrão: o relógio).
  */
 export function resolvePeriod(
   key: PeriodKey,
   customFrom?: string,
   customTo?: string,
+  agora: Date = new Date(),
 ): DateRange {
-  const now = new Date();
-  const today = isoDay(now);
+  // `now` é o dia de Brasília à meia-noite UTC: daqui em diante a conta de
+  // dias e meses em UTC anda sobre o calendário de Brasília.
+  const today = hojeEmBrasilia(agora);
+  const now = new Date(`${today}T00:00:00Z`);
 
   switch (key) {
     case "all":

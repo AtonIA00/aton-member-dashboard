@@ -1,6 +1,6 @@
 import "server-only";
 import { getSupabaseAdmin } from "./supabase/server";
-import { isoDay, type DateRange } from "./period";
+import { hojeEmBrasilia, type DateRange } from "./period";
 import { getBaseStartForWorkspace } from "./meta-ads";
 import type { MetaAdsForTable, MetaAdTuple } from "./meta-ads-kpi";
 
@@ -34,7 +34,7 @@ export async function getGoogleAdsForWorkspace(workspaceId: string, range: DateR
   let until = range.to;
   if (!since || !until) {
     since = (await getBaseStartForWorkspace(workspaceId)) ?? "2000-01-01";
-    until = isoDay(new Date());
+    until = hojeEmBrasilia();
   }
   const ids = contas.map((c) => String(c.customer_id));
   const chave = `${ids.sort().join(",")}|${since}|${until}`;

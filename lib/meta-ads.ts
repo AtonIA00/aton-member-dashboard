@@ -1,6 +1,6 @@
 import "server-only";
 import { getSupabaseAdmin } from "./supabase/server";
-import { isoDay, type DateRange } from "./period";
+import { hojeEmBrasilia, type DateRange } from "./period";
 import type {
   CreativeFormat,
   EntradaLead,
@@ -531,7 +531,7 @@ async function getMetaAdsForAccount(
     const baseStart = await getBaseStartForWorkspace(workspaceId);
     if (baseStart) {
       since = baseStart;
-      until = isoDay(new Date());
+      until = hojeEmBrasilia();
     }
   }
   const rangeParam =
@@ -1292,7 +1292,7 @@ const CORE_MAX_PAGES = 20;
 
 const round2c = (n: number) => Math.round(n * 100) / 100;
 
-/** Últimos N dias em UTC, inclusive hoje — idêntico ao resolvePeriod("7d"/
+/** Últimos N dias, inclusive hoje (dia de Brasília) — idêntico ao resolvePeriod("7d"/
  *  "14d"/"30d") do dash, pra Core e tela falarem do mesmo intervalo. */
 function lastNDaysRange(days: number, until?: string): { de: string; ate: string } {
   const isoDay = (d: Date) =>
@@ -1301,11 +1301,11 @@ function lastNDaysRange(days: number, until?: string): { de: string; ate: string
     ).padStart(2, "0")}`;
   // until valido e nao-futuro vira o fim do periodo; qualquer outra coisa cai
   // no comportamento antigo (hoje) — o chamador legado nao muda.
-  const now = new Date();
-  let end = now;
+  const hoje = hojeEmBrasilia();
+  let end = new Date(`${hoje}T12:00:00Z`);
   if (until && /^\d{4}-\d{2}-\d{2}$/.test(until)) {
     const parsed = new Date(`${until}T12:00:00Z`);
-    if (!Number.isNaN(parsed.getTime()) && parsed <= now) end = parsed;
+    if (!Number.isNaN(parsed.getTime()) && until <= hoje) end = parsed;
   }
   const from = new Date(end);
   from.setUTCDate(from.getUTCDate() - (days - 1));

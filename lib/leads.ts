@@ -2,6 +2,7 @@ import "server-only";
 import { getSupabaseAdmin } from "./supabase/server";
 import { classify, GRUPO_LABEL, posAtendimento } from "./classify";
 import {
+  hojeEmBrasilia,
   previousRange,
   type DateRange,
   type PeriodKey,
@@ -337,7 +338,7 @@ export async function getDashboardData(
   // 12 meses corridos pro MonthlyEvolutionChart — independente do range
   // selecionado e dos filtros. Esse chart mostra a trajetória do workspace
   // inteiro, é a "vista panorâmica" do produto.
-  const now = new Date();
+  const now = new Date(`${hojeEmBrasilia()}T00:00:00Z`); // o dia de Brasília
   const twelveMoStart = new Date(
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 11, 1),
   );
