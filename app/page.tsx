@@ -112,6 +112,7 @@ export default async function Page({
           customFrom={customFrom}
           customTo={customTo}
           esteira={esteira}
+          hmac={hmacForClient}
           adminView={access.superadminBypass}
         />
       );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { AdIdentity, type HmacParams } from "@/components/dashboard/AdsPerformanceTable";
 // Client-safe: tipos e réguas de vídeo vêm do meta-ads-kpi, nunca do meta-ads (server-only).
 import { adRow, bodyThresholds, duracaoStatus, VIDEO_KPI, VIDEO_MIN_PLAYS, type MetaAdsForTable } from "@/lib/meta-ads-kpi";
 import { COR_FASE, E, ESTACOES, FAIXAS_RENDA, FILTROS_VAZIOS, ROTULO_ORIGEM, ROTULO_SITUACAO_LEMBRETE, type FaseEsteira, type FiltrosEsteira, type LeadEsteira, type OrigemEsteira } from "@/lib/esteira/tipos";
@@ -14,6 +15,7 @@ type Props = {
   dias: number;
   periodo: string;
   truncado: boolean;
+  hmac: HmacParams;
 };
 
 /** Menos leads que isto na base: a célula de % fica cinza, sem cor de julgamento. */
@@ -59,7 +61,7 @@ function Regua({ v, min, ideal }: { v: number; min: number; ideal: number }) {
   );
 }
 
-export function EsteiraPainel({ leads, metaAds, agora, dias, periodo, truncado }: Props) {
+export function EsteiraPainel({ leads, metaAds, agora, dias, periodo, truncado, hmac }: Props) {
   const [f, setF] = useState<FiltrosEsteira>(FILTROS_VAZIOS);
   const [todasAsLinhas, setTodasAsLinhas] = useState(false);
 
@@ -284,7 +286,16 @@ export function EsteiraPainel({ leads, metaAds, agora, dias, periodo, truncado }
                   <tbody>
                     {custo.linhas.map((a) => (
                       <tr key={a.id}>
-                        <td className="es-forte">{a.nome}<small>{a.apoio}</small></td>
+                        <td className="es-forte">
+                          {metaAds?.ads[a.id] ? (
+                            <div className="es-ident">
+                              <AdIdentity idAnuncio={a.id} meta={metaAds.ads[a.id]} hmac={hmac} />
+                              <small>{a.apoio}</small>
+                            </div>
+                          ) : (
+                            <>{a.nome}<small>{a.apoio}</small></>
+                          )}
+                        </td>
                         <td className="es-num es-forte">{a.gasto !== null ? reais(a.gasto) : ""}</td>
                         <td className="es-num">{a.leads}</td>
                         <td className="es-num">{a.gasto === null ? "" : a.leads ? reais(a.gasto / a.leads) : <span className="es-mu">sem lead</span>}</td>
@@ -339,10 +350,9 @@ export function EsteiraPainel({ leads, metaAds, agora, dias, periodo, truncado }
                       return (
                         <tr key={x.id}>
                           <td className="es-forte">
-                            <div className="es-cri">
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              {x.thumbnailUrl ? <img src={x.thumbnailUrl} alt="" /> : <span className="es-cri-s" />}
-                              <div>{x.adName ?? `Anúncio ${x.id}`}<small>{x.id}{x.baixa ? " · amostra baixa" : ""}</small></div>
+                            <div className="es-ident">
+                              <AdIdentity idAnuncio={x.id} meta={metaAds?.ads[x.id]} hmac={hmac} />
+                              {x.baixa && <small>amostra baixa: menos de {VIDEO_MIN_PLAYS} reproduções</small>}
                             </div>
                           </td>
                           <td className="es-num" style={{ color: corDur }}>{x.duracaoSeg ? `${Math.round(x.duracaoSeg)} s` : <span className="es-mu">sem dado</span>}</td>
