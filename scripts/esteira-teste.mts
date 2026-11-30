@@ -46,7 +46,15 @@ const leads: LeadEsteira[] = [
 
 const r = resumir(leads, 3, AGORA);
 ok("26 leads e quantos chegaram a cada estação", r.total === 26 && r.chegou.join() === "26,19,12,12,11,6,3,0,0,0,0", r.chegou.join());
-ok("faixa de KPI: taxas sobre a estação anterior", r.kpis.map((k) => k.valor).join(" ") === "26 73,1% 57,9% 54,5% 50,0%" && r.kpis[1].apoio === "19 de 26" && r.kpis[2].apoio === "11 de 19", r.kpis.map((k) => k.valor).join(" "));
+ok("faixa de KPI: taxas sobre a estação anterior", r.kpis.slice(0, 5).map((k) => k.valor).join(" ") === "26 73,1% 57,9% 54,5% 50,0%" && r.kpis[1].apoio === "19 de 26" && r.kpis[2].apoio === "11 de 19", r.kpis.map((k) => k.valor).join(" "));
+// 30/11/2026: a faixa segue a esteira até a venda (documentos completos, crédito aprovado, visita, venda).
+ok("faixa de KPI vai até a venda", r.kpis.map((k) => k.rotulo).slice(5).join("|") === "Documentos completos|Crédito aprovado|Visita|Venda" && r.kpis[5].apoio === "0 de 3" && r.kpis[8].valor === "0,0%", r.kpis.map((k) => `${k.rotulo}=${k.valor} (${k.apoio})`).join(" | "));
+{
+  // 10 com 1º documento: 4 completaram, 2 aprovados, 1 visitou e assinou.
+  const fim = [...Array.from({ length: 6 }, () => lead(E.documento)), ...Array.from({ length: 2 }, () => lead(E.completos)), lead(E.aprovado), lead(E.venda)];
+  const k = resumir(fim, 1, AGORA).kpis;
+  ok("faixa de KPI: completos, aprovado, visita e venda sobre a estação anterior", k.slice(5).map((x) => `${x.valor} ${x.apoio}`).join(" | ") === "40,0% 4 de 10 | 50,0% 2 de 4 | 50,0% 1 de 2 | 100,0% 1 de 1" && k[5].min === 50 && k[8].ideal === 50, k.slice(5).map((x) => `${x.valor} ${x.apoio}`).join(" | "));
+}
 ok("meta de leads acompanha os dias do período", r.kpis[0].min === 30 && r.kpis[0].ideal === 45 && r.kpis[0].apoio === "8,7 por dia");
 ok("onde estão parados: a soma fecha no total", r.pontos.reduce((a, p) => a + p.n, 0) === 26 && r.pontos[0].n === 7 && r.pontos[0].texto === "Recebeu a abertura e não respondeu" && r.pontos[0].comLembrete === 7);
 ok("ponto dos documentos diz em qual documento parou", r.pontos.some((p) => p.texto === "Mandou documento e parou em: comprovante de residência" && p.n === 3));

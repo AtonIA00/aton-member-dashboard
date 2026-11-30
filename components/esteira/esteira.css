@@ -76,9 +76,10 @@
 .es-limpar { height: 30px; padding: 0 4px; border: 0; background: none; font: inherit; font-size: 12px; font-weight: 600; color: var(--es-az); cursor: pointer; }
 
 /* faixa de KPI */
-.es-kpis { border-radius: 24px; padding: 26px 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+/* 9 cartões: Atendimento e Documentos na 1ª linha, o resto da esteira na 2ª (cada linha começa sem divisória) */
+.es-kpis { border-radius: 24px; padding: 26px 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); row-gap: 30px; }
 .es-kpi { padding: 0 22px; border-left: 1px solid var(--es-div); display: flex; flex-direction: column; min-width: 0; }
-.es-kpi:first-child { border-left: 0; }
+.es-kpi:nth-child(5n+1) { border-left: 0; }
 .es-kpi-r { font-size: 14px; color: var(--es-tx); }
 .es-kpi-v { font-family: var(--es-num); font-weight: 400; font-size: 44px; letter-spacing: -0.03em; color: var(--es-tinta); line-height: 1.15; margin-top: 6px; white-space: nowrap; }
 .es-kpi-a { font-family: var(--es-num); font-weight: 600; font-size: 18px; color: var(--es-tx); white-space: nowrap; }
@@ -166,6 +167,8 @@
 @media (max-width: 1100px) {
   .es-duas, .es-tres { grid-template-columns: 1fr; }
   .es-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 26px; }
+  .es-kpi:nth-child(2n) { border-left: 1px solid var(--es-div); }
+  .es-kpi:nth-child(2n+1) { border-left: 0; }
   .es-resumo, .es-resumo.es-resumo-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {

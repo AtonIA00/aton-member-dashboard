@@ -134,6 +134,10 @@ export function resumir(leads: LeadEsteira[], dias: number, agora: number): Resu
     { rotulo: "Simulação", valor: pct(chegou[E.simulacao], chegou[E.conversa]), apoio: `${chegou[E.simulacao]} de ${chegou[E.conversa]}`, v: taxa(E.simulacao, E.conversa), ...METAS.simulacao, unidade: "%" },
     { rotulo: "Aceite", valor: pct(chegou[E.aceite], chegou[E.simulacao]), apoio: `${chegou[E.aceite]} de ${chegou[E.simulacao]}`, v: taxa(E.aceite, E.simulacao), ...METAS.aceite, unidade: "%" },
     { rotulo: "1º documento", valor: pct(chegou[E.documento], chegou[E.aceite]), apoio: `${chegou[E.documento]} de ${chegou[E.aceite]}`, v: taxa(E.documento, E.aceite), ...METAS.primeiroDocumento, unidade: "%" },
+    { rotulo: "Documentos completos", valor: pct(chegou[E.completos], chegou[E.documento]), apoio: `${chegou[E.completos]} de ${chegou[E.documento]}`, v: taxa(E.completos, E.documento), ...METAS.documentosCompletos, unidade: "%" },
+    { rotulo: "Crédito aprovado", valor: pct(chegou[E.aprovado], chegou[E.completos]), apoio: `${chegou[E.aprovado]} de ${chegou[E.completos]}`, v: taxa(E.aprovado, E.completos), ...METAS.creditoAprovado, unidade: "%" },
+    { rotulo: "Visita", valor: pct(chegou[E.visita], chegou[E.aprovado]), apoio: `${chegou[E.visita]} de ${chegou[E.aprovado]}`, v: taxa(E.visita, E.aprovado), ...METAS.visita, unidade: "%" },
+    { rotulo: "Venda", valor: pct(chegou[E.venda], chegou[E.visita]), apoio: `${chegou[E.venda]} de ${chegou[E.visita]}`, v: taxa(E.venda, E.visita), ...METAS.venda, unidade: "%" },
   ];
 
   // Onde os leads estão parados (a soma fecha no total).
