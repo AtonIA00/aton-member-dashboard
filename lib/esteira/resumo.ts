@@ -2,7 +2,7 @@
 // Recebe os leads do Core e devolve tudo que a tela mostra. Roda no navegador
 // a cada troca de filtro, então não lê nada de fora.
 
-import { E, ESTACOES, FAIXAS_RENDA, METAS, type FaseEsteira, type FiltrosEsteira, type LeadEsteira } from "./tipos";
+import { E, ESTACOES, FAIXAS_RENDA, METAS, ORDEM_MIDIA_TOQUE, ORDEM_SITUACAO_LEMBRETE, type FaseEsteira, type FiltrosEsteira, type LeadEsteira, type MidiaToque } from "./tipos";
 
 // ── Onde o lead está agora (um ponto por lead) ──────────────────────────────
 
@@ -96,9 +96,11 @@ export type ResumoEsteira = {
   kpis: Kpi[];
   pontos: (PontoEsteira & { n: number; comLembrete: number })[];
   maiorPerda: { de: string; para: string; n: number; base: number } | null;
-  lembretes: { situacao: string; lembretes: number; leads: number; voltaram: number; comBanner: number }[];
+  /** Uma linha por situação e tipo de toque. voltaram e documentos contam até o toque seguinte. */
+  lembretes: { situacao: string; midia: MidiaToque; lembretes: number; leads: number; voltaram: number; documentos: number; comBanner: number; respostaMin: number | null }[];
   totalLembretes: number;
   totalRetomadas: number;
+  totalDocumentos: number;
   ciclo: { rotulo: string; minutos: number | null; n: number }[];
   faixas: { rotulo: string; n: number }[];
   comRenda: number;
@@ -152,19 +154,28 @@ export function resumir(leads: LeadEsteira[], dias: number, agora: number): Resu
     .sort((a, b) => b.n - a.n || b.n / b.base - a.n / a.base);
   const maiorPerda = perdas[0] ? { de: perdas[0].de, para: perdas[0].para, n: perdas[0].n, base: perdas[0].base } : null;
 
-  // Lembretes do agente e quem voltou.
-  const porSit = new Map<string, { lembretes: number; leads: Set<string>; voltaram: number; comBanner: number }>();
+  // Lembretes do agente por situação e tipo de toque: quem voltou, quem mandou documento e em quanto tempo voltou.
+  type Grupo = { situacao: string; midia: MidiaToque; lembretes: number; leads: Set<string>; voltaram: number; documentos: number; comBanner: number; respostas: number[] };
+  const porToque = new Map<string, Grupo>();
   for (const l of leads) {
     for (const t of l.lembretes) {
-      const x = porSit.get(t.situacao) ?? { lembretes: 0, leads: new Set<string>(), voltaram: 0, comBanner: 0 };
+      const midia = t.midia ?? "texto";
+      const chave = `${t.situacao}|${midia}`;
+      const x = porToque.get(chave) ?? { situacao: t.situacao, midia, lembretes: 0, leads: new Set<string>(), voltaram: 0, documentos: 0, comBanner: 0, respostas: [] };
       x.lembretes++;
       x.leads.add(l.id);
       if (t.voltou) x.voltaram++;
+      if (t.documento) x.documentos++;
       if (t.banner) x.comBanner++;
-      porSit.set(t.situacao, x);
+      const m = minutos(t.em, t.voltou_em ?? null);
+      if (Number.isFinite(m) && m >= 0) x.respostas.push(m);
+      porToque.set(chave, x);
     }
   }
-  const lembretes = [...porSit.entries()].map(([situacao, x]) => ({ situacao, lembretes: x.lembretes, leads: x.leads.size, voltaram: x.voltaram, comBanner: x.comBanner })).sort((a, b) => b.lembretes - a.lembretes);
+  const posSit = (s: string) => (ORDEM_SITUACAO_LEMBRETE.indexOf(s) + 1 || ORDEM_SITUACAO_LEMBRETE.length + 1);
+  const lembretes = [...porToque.values()]
+    .map((x) => ({ situacao: x.situacao, midia: x.midia, lembretes: x.lembretes, leads: x.leads.size, voltaram: x.voltaram, documentos: x.documentos, comBanner: x.comBanner, respostaMin: mediana(x.respostas) }))
+    .sort((a, b) => posSit(a.situacao) - posSit(b.situacao) || a.situacao.localeCompare(b.situacao) || ORDEM_MIDIA_TOQUE.indexOf(a.midia) - ORDEM_MIDIA_TOQUE.indexOf(b.midia));
 
   const ciclo = [
     { rotulo: "Da primeira mensagem à simulação", xs: leads.map((l) => minutos(l.primeira_entrada_em, l.simulado_em)) },
@@ -186,6 +197,7 @@ export function resumir(leads: LeadEsteira[], dias: number, agora: number): Resu
     lembretes,
     totalLembretes: lembretes.reduce((a, x) => a + x.lembretes, 0),
     totalRetomadas: lembretes.reduce((a, x) => a + x.voltaram, 0),
+    totalDocumentos: lembretes.reduce((a, x) => a + x.documentos, 0),
     ciclo,
     faixas,
     comRenda: comRenda.length,

@@ -53,6 +53,21 @@ ok("ponto dos documentos diz em qual documento parou", r.pontos.some((p) => p.te
 ok("corretor e saída são pontos próprios", r.pontos.some((p) => p.grupo === "Corretor" && p.n === 1) && r.pontos.some((p) => p.texto === "Saiu: renda abaixo do corte" && p.n === 1));
 ok("maior perda: empate em 7 decide pela taxa (7 de 19)", r.maiorPerda?.n === 7 && r.maiorPerda.base === 19 && r.maiorPerda.para === "Renda informada", JSON.stringify(r.maiorPerda));
 ok("lembretes e retomadas por situação", r.totalLembretes === 14 && r.totalRetomadas === 1 && r.lembretes.find((x) => x.situacao === "simulacao")?.voltaram === 1 && r.lembretes.find((x) => x.situacao === "documentos")?.comBanner === 2);
+ok("sem o tipo do toque (Core antigo): tudo é texto, na ordem do caminho do lead", r.lembretes.every((x) => x.midia === "texto") && r.lembretes.map((x) => x.situacao).join() === "nunca_respondeu,simulacao,documentos" && r.totalDocumentos === 0);
+{
+  // Tipo do toque (30/11/2026): uma linha por situação e mídia, documento e tempo até responder.
+  const ts = [
+    lead(E.aceite, { lembretes: [{ situacao: "primeiro_documento", em: T(100), banner: false, voltou: false, midia: "texto" }, { situacao: "primeiro_documento", em: T(200), banner: false, voltou: true, voltou_em: T(230), documento: true, midia: "audio_corretor" }] }),
+    lead(E.aceite, { lembretes: [{ situacao: "primeiro_documento", em: T(200), banner: false, voltou: true, voltou_em: T(290), midia: "audio_corretor" }, { situacao: "primeiro_documento", em: T(400), banner: false, voltou: false, midia: "video_corretor" }] }),
+    lead(E.documento, { lembretes: [{ situacao: "documentos", em: T(500), banner: false, voltou: false, midia: "audio_retomada" }, { situacao: "x_nova", em: T(600), banner: false, voltou: false }] }),
+    lead(E.lead, { lembretes: [{ situacao: "nunca_respondeu", em: T(50), banner: false, voltou: false }] }),
+  ];
+  const q = resumir(ts, 1, AGORA);
+  const linha = (s: string, m: string) => q.lembretes.find((x) => x.situacao === s && x.midia === m);
+  ok("toques: uma linha por situação e mídia, na ordem do caminho e da régua", q.lembretes.map((x) => `${x.situacao}:${x.midia}`).join() === "nunca_respondeu:texto,primeiro_documento:texto,primeiro_documento:audio_corretor,primeiro_documento:video_corretor,documentos:audio_retomada,x_nova:texto", q.lembretes.map((x) => `${x.situacao}:${x.midia}`).join());
+  ok("áudio: 2 envios, 2 respostas, 1 documento, mediana de 60 min até responder", linha("primeiro_documento", "audio_corretor")?.lembretes === 2 && linha("primeiro_documento", "audio_corretor")?.voltaram === 2 && linha("primeiro_documento", "audio_corretor")?.documentos === 1 && linha("primeiro_documento", "audio_corretor")?.respostaMin === 60, JSON.stringify(linha("primeiro_documento", "audio_corretor")));
+  ok("vídeo sem resposta: tempo vazio; total de documentos", linha("primeiro_documento", "video_corretor")?.respostaMin === null && q.totalDocumentos === 1 && q.totalLembretes === 7);
+}
 ok("tempo de produção em minutos (mediana)", r.ciclo[0].minutos === 6 && r.ciclo[1].minutos === 1 && r.ciclo[2].minutos === 7 && r.ciclo[0].n === 11 && r.ciclo[2].n === 3, JSON.stringify(r.ciclo));
 ok("renda declarada por faixa", r.comRenda === 12 && r.faixas.map((x) => x.n).join() === "1,11,0,0,0", r.faixas.map((x) => x.n).join());
 ok("atendimento da IA", r.ia.atendidos === 18 && Math.abs(r.ia.custoUsd - 1.8) < 1e-9 && r.ia.latenciaMs === 3500 && r.ia.comCorretor === 1);
