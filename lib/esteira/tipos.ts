@@ -98,6 +98,16 @@ export const METAS = {
   aceite: { min: 50, ideal: 65 },
   /** % de quem aceitou e mandou o primeiro documento. */
   primeiroDocumento: { min: 50, ideal: 70 },
+  // Daqui para a frente (30/11/2026, pedido do Murillo: a faixa ia só até o 1º documento) ainda não há
+  // base: metas de partida, para reavaliar quando houver pelo menos 30 leads em cada estação.
+  /** % de quem mandou o primeiro documento e completou todos. */
+  documentosCompletos: { min: 50, ideal: 70 },
+  /** % de quem completou os documentos e teve o crédito aprovado pelo correspondente. */
+  creditoAprovado: { min: 50, ideal: 70 },
+  /** % de quem teve o crédito aprovado e marcou ou fez visita. */
+  visita: { min: 60, ideal: 80 },
+  /** % de quem visitou e assinou o contrato. */
+  venda: { min: 30, ideal: 50 },
 } as const;
 
 /** Faixas de renda da família, as mesmas do quadro do agente. */
