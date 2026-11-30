@@ -8,12 +8,22 @@
 
 export type OrigemEsteira = "formulario" | "whatsapp" | "indicacao" | "sem_origem";
 
+export type MidiaToque = "texto" | "audio_corretor" | "video_corretor" | "audio_retomada";
+
 export type LembreteEsteira = {
   situacao: string;
   em: string;
   banner: boolean;
   /** O lead voltou a escrever depois deste lembrete. */
   voltou: boolean;
+  /** Como o toque saiu (o Core manda desde 30/11/2026; sem o campo, texto). */
+  midia?: MidiaToque;
+  /** Número do toque na régua da situação. */
+  tentativa?: number | null;
+  /** Primeira resposta do lead depois deste lembrete. */
+  voltou_em?: string | null;
+  /** Documento aceito depois deste lembrete e antes do seguinte. */
+  documento?: boolean;
 };
 
 /** Um lead da esteira, como o Core devolve (src/lib/mcmv/esteira-regra.ts do Core). */
@@ -105,6 +115,17 @@ export const ROTULO_ORIGEM: Record<OrigemEsteira, string> = {
   indicacao: "Indicação",
   sem_origem: "Sem origem",
 };
+
+export const ROTULO_MIDIA_TOQUE: Record<MidiaToque, string> = {
+  texto: "Texto",
+  audio_corretor: "Áudio do Vinícius",
+  video_corretor: "Vídeo do Vinícius",
+  audio_retomada: "Áudio de retomada",
+};
+export const ORDEM_MIDIA_TOQUE: MidiaToque[] = ["texto", "audio_corretor", "video_corretor", "audio_retomada"];
+
+/** Ordem das situações na tabela: a do caminho do lead. */
+export const ORDEM_SITUACAO_LEMBRETE = ["nunca_respondeu", "perguntas", "simulacao", "primeiro_documento", "documentos", "programado"];
 
 export const ROTULO_SITUACAO_LEMBRETE: Record<string, string> = {
   nunca_respondeu: "Não respondeu à abertura",

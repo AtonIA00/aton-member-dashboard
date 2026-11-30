@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { AdIdentity, type HmacParams } from "@/components/dashboard/AdsPerformanceTable";
 // Client-safe: tipos e réguas de vídeo vêm do meta-ads-kpi, nunca do meta-ads (server-only).
 import { adRow, bodyThresholds, duracaoStatus, VIDEO_KPI, VIDEO_MIN_PLAYS, type MetaAdsForTable } from "@/lib/meta-ads-kpi";
-import { COR_FASE, E, ESTACOES, FAIXAS_RENDA, FILTROS_VAZIOS, ROTULO_ORIGEM, ROTULO_SITUACAO_LEMBRETE, type FaseEsteira, type FiltrosEsteira, type LeadEsteira, type OrigemEsteira } from "@/lib/esteira/tipos";
+import { COR_FASE, E, ESTACOES, FAIXAS_RENDA, FILTROS_VAZIOS, ROTULO_MIDIA_TOQUE, ROTULO_ORIGEM, ROTULO_SITUACAO_LEMBRETE, type FaseEsteira, type FiltrosEsteira, type LeadEsteira, type OrigemEsteira } from "@/lib/esteira/tipos";
 import { diaHora, duracao, filtrar, filtroRecortaCusto, inteiro, pct, pontoDoLead, porAnuncio, reais, regua, resumir, type GastoPorAnuncio, type PontoEsteira } from "@/lib/esteira/resumo";
 
 type Props = {
@@ -374,9 +374,9 @@ export function EsteiraPainel({ leads, metaAds, agora, dias, periodo, truncado, 
             <div className="es-cab">
               <div>
                 <h2>Trabalho da automação</h2>
-                <p className="es-sub">Lembretes que o agente mandou sozinho e quantos leads voltaram a responder depois deles</p>
+                <p className="es-sub">Lembretes que o agente mandou sozinho, por tipo de toque: quantos leads responderam e quantos mandaram documento antes do toque seguinte</p>
               </div>
-              <span className="es-lado">{r.totalLembretes} lembretes · {r.totalRetomadas} retomadas</span>
+              <span className="es-lado">{r.totalLembretes} lembretes · {r.totalRetomadas} retomadas · {r.totalDocumentos} com documento</span>
             </div>
             {r.lembretes.length === 0 ? (
               <p className="es-nota">Nenhum lembrete saiu para esses leads.</p>
@@ -384,19 +384,33 @@ export function EsteiraPainel({ leads, metaAds, agora, dias, periodo, truncado, 
               <div className="es-rol">
                 <table className="es-tb">
                   <thead>
-                    <tr><th>Onde o lead tinha parado</th><th className="es-num">Lembretes</th><th className="es-num">Leads</th><th className="es-num">Voltaram</th><th className="es-num">% retomada</th><th className="es-num">Com banner</th></tr>
+                    <tr><th>Onde o lead tinha parado</th><th>Toque</th><th className="es-num">Envios</th><th className="es-num">Leads</th><th className="es-num">Responderam</th><th className="es-num">% resposta</th><th className="es-num">Mandaram documento</th><th className="es-num">% documento</th><th className="es-num">Tempo até responder</th></tr>
                   </thead>
                   <tbody>
-                    {r.lembretes.map((x) => (
-                      <tr key={x.situacao}>
-                        <td className="es-forte">{ROTULO_SITUACAO_LEMBRETE[x.situacao] ?? x.situacao}</td>
-                        <td className="es-num">{x.lembretes}</td>
-                        <td className="es-num">{x.leads}</td>
-                        <td className="es-num">{x.voltaram}</td>
-                        <Taxa a={x.voltaram} b={x.lembretes} />
-                        <td className="es-num">{x.comBanner || <span className="es-mu">nenhum</span>}</td>
-                      </tr>
-                    ))}
+                    {r.lembretes.map((x, i) => {
+                      const primeira = i === 0 || r.lembretes[i - 1].situacao !== x.situacao;
+                      const linhas = r.lembretes.filter((y) => y.situacao === x.situacao).length;
+                      return (
+                        <tr key={`${x.situacao}|${x.midia}`}>
+                          {primeira && <td className="es-forte" rowSpan={linhas}>{ROTULO_SITUACAO_LEMBRETE[x.situacao] ?? x.situacao}</td>}
+                          <td>{ROTULO_MIDIA_TOQUE[x.midia] ?? x.midia}{x.comBanner ? <span className="es-mu"> · {x.comBanner} com banner</span> : null}</td>
+                          <td className="es-num">{x.lembretes}</td>
+                          <td className="es-num">{x.leads}</td>
+                          <td className="es-num">{x.voltaram}</td>
+                          <Taxa a={x.voltaram} b={x.lembretes} />
+                          {/* Documento só se mede de quem já aceitou mandar; antes disso, só aparece se aconteceu. */}
+                          {x.documentos || x.situacao === "primeiro_documento" || x.situacao === "documentos" ? (
+                            <>
+                              <td className="es-num">{x.documentos}</td>
+                              <Taxa a={x.documentos} b={x.lembretes} />
+                            </>
+                          ) : (
+                            <td className="es-num es-mu" colSpan={2}>antes dos documentos</td>
+                          )}
+                          <td className="es-num">{x.respostaMin === null ? <span className="es-mu">sem resposta</span> : duracao(x.respostaMin)}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
