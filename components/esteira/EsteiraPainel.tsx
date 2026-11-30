@@ -398,8 +398,15 @@ export function EsteiraPainel({ leads, metaAds, agora, dias, periodo, truncado, 
                           <td className="es-num">{x.leads}</td>
                           <td className="es-num">{x.voltaram}</td>
                           <Taxa a={x.voltaram} b={x.lembretes} />
-                          <td className="es-num">{x.documentos}</td>
-                          <Taxa a={x.documentos} b={x.lembretes} />
+                          {/* Documento só se mede de quem já aceitou mandar; antes disso, só aparece se aconteceu. */}
+                          {x.documentos || x.situacao === "primeiro_documento" || x.situacao === "documentos" ? (
+                            <>
+                              <td className="es-num">{x.documentos}</td>
+                              <Taxa a={x.documentos} b={x.lembretes} />
+                            </>
+                          ) : (
+                            <td className="es-num es-mu" colSpan={2}>antes dos documentos</td>
+                          )}
                           <td className="es-num">{x.respostaMin === null ? <span className="es-mu">sem resposta</span> : duracao(x.respostaMin)}</td>
                         </tr>
                       );
