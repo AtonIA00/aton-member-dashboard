@@ -2,6 +2,7 @@ import { getTrisulDashboardData, type TrisulFilters } from "@/lib/trisul";
 import { PERIOD_LABEL, resolvePeriod, type PeriodKey } from "@/lib/period";
 import { PeriodPicker } from "@/components/dashboard/PeriodPicker";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { AtualizarButton } from "@/components/AtualizarButton";
 import { AtonLogo } from "@/components/brand/AtonLogo";
 import { TrisulKpiRow } from "./TrisulKpiRow";
 import { TrisulFilterBar } from "./TrisulFilterBar";
@@ -99,6 +100,7 @@ export async function TrisulView({
                 Admin
               </span>
             )}
+            <AtualizarButton hmac={hmac} atualizadoEm={new Date().toISOString()} />
             <PeriodPicker />
             <ThemeToggle hmac={hmac} />
           </div>

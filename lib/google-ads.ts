@@ -130,3 +130,9 @@ export function comGoogle(meta: MetaAdsForTable | null, g: GoogleAdsPeriodo | nu
   }
   return { ...base, totalSpend: Math.round((base.totalSpend + g.totalSpend) * 100) / 100, googleSpend: g.totalSpend, ads };
 }
+
+/** Botão "Atualizar" do dash. A chave é por conta do Google, não por
+ *  workspace, e a leitura é do nosso banco (barata): limpa tudo. */
+export function invalidarGoogleAds(): void {
+  cache.clear();
+}

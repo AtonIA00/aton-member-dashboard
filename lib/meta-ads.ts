@@ -130,6 +130,27 @@ async function getAccountsForWorkspace(workspaceId: string): Promise<AccountRow[
   return rows;
 }
 
+/**
+ * Botão "Atualizar" do dash (02/12/2026): descarta o que está guardado da
+ * workspace (contas, gasto e métricas, via Core ou direto), para o próximo
+ * render buscar no Meta. Miniaturas, prévias, entrada e nome de campanha por
+ * anúncio ficam: quase não mudam e pesariam no recarregamento.
+ * O gasto é guardado por conta (act_id), então limpa pelas contas da
+ * workspace que estavam guardadas.
+ */
+export function invalidarMetaAds(workspaceId: string): void {
+  const contas = (accountCache.get(workspaceId)?.rows ?? []).map((r) => `${r.act_id}|`);
+  accountCache.delete(workspaceId);
+  for (const mapa of [insightsCache, negativeCache]) {
+    for (const k of mapa.keys()) {
+      if (contas.some((c) => k.startsWith(c))) mapa.delete(k);
+    }
+  }
+  for (const k of coreCache.keys()) {
+    if (k.startsWith(`${workspaceId}|`)) coreCache.delete(k);
+  }
+}
+
 // ── Início da base de leads do workspace (cache 60min) ─────────────────────
 // "Todo período" no dash virava date_preset=maximum: até ~37 meses de
 // histórico da CONTA de anúncios. Só que a base de leads da Aton de cada

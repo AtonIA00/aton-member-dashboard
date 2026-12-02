@@ -144,3 +144,10 @@ export function chegouAte(l: CvLead, etapa: Exclude<CvEtapa, "perdido">): boolea
   }
   return ORDEM[l.etapa] >= ORDEM[etapa];
 }
+
+/** Botão "Atualizar" do dash: descarta o que está guardado da workspace. */
+export function invalidarCvLeads(workspaceId: string): void {
+  for (const k of cache.keys()) {
+    if (k.startsWith(`${workspaceId}|`)) cache.delete(k);
+  }
+}

@@ -186,3 +186,8 @@ export async function getRecursosAssinante(workspaceId: string): Promise<Recurso
   recursosCache.set(workspaceId, { ts: Date.now(), data: recursos });
   return recursos;
 }
+
+/** Botão "Atualizar" do dash: relê os recursos da workspace. */
+export function invalidarRecursos(workspaceId: string): void {
+  recursosCache.delete(workspaceId);
+}

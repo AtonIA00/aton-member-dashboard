@@ -172,3 +172,8 @@ export async function getRetornoComercial(
     clearTimeout(timer);
   }
 }
+
+/** Botão "Atualizar" do dash: descarta o que está guardado da workspace. */
+export function invalidarRetornoComercial(workspaceId: string): void {
+  cache.delete(workspaceId);
+}

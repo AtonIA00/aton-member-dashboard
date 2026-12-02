@@ -209,6 +209,12 @@ const CANAL_COLORS: Record<string, string> = {
 // ── Fetch (cache curto em memória; a view é pequena) ─────────────────────────
 type DiarioCache = { ts: number; rows: TrisulDiarioRow[] };
 let diarioCache: DiarioCache | null = null;
+
+/** Botão "Atualizar" da tela da Trisul: descarta o diário guardado. */
+export function invalidarTrisul(): void {
+  diarioCache = null;
+}
+
 const TTL_MS = 60_000;
 
 function n(v: unknown): number {

@@ -25,6 +25,7 @@ import type { TabKey } from "@/lib/tabs";
 import { TonView } from "@/components/ton/TonView";
 import { AtonLogo } from "@/components/brand/AtonLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { AtualizarButton } from "@/components/AtualizarButton";
 import { DetalhesToggle, DETALHES_ROOT_ID } from "@/components/DetalhesToggle";
 import { getMostrarDetalhes } from "@/lib/preferences";
 import { RetornoComercialSection } from "./RetornoComercialSection";
@@ -227,6 +228,7 @@ export async function Dashboard({
               </span>
             )}
             {/* PeriodPicker só faz sentido na aba Dashboard */}
+            {!isTonTab && <AtualizarButton hmac={hmac} atualizadoEm={new Date().toISOString()} />}
             {!isTonTab && <PeriodPicker />}
             <TierBadge
               tier={tier}
