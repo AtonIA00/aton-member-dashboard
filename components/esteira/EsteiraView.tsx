@@ -5,6 +5,7 @@ import { getMetaAdsForWorkspace, toTablePayload, type MetaAdsForTable } from "@/
 import { diasDoPeriodo, type EsteiraDoCore } from "@/lib/esteira/fonte";
 import { AtonLogo } from "@/components/brand/AtonLogo";
 import { PeriodPicker } from "@/components/dashboard/PeriodPicker";
+import { AtualizarButton } from "@/components/AtualizarButton";
 import { TabSwitcher } from "@/components/dashboard/TabSwitcher";
 import { EsteiraPainel } from "./EsteiraPainel";
 import type { HmacParams } from "@/components/dashboard/AdsPerformanceTable";
@@ -70,6 +71,7 @@ export async function EsteiraView({ workspaceId, workspaceName, tier, periodKey,
           </div>
           <div className="es-ctl">
             {adminView && <span className="es-admin">Admin</span>}
+            <AtualizarButton hmac={{ workspace_id: hmac.workspace_id, user_id: hmac.user_id, timestamp: hmac.timestamp, signature: hmac.signature }} atualizadoEm={new Date().toISOString()} />
             <PeriodPicker />
           </div>
         </header>
