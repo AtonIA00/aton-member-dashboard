@@ -96,6 +96,11 @@ const linhas = porAnuncio(leads, [{ id: "VIDEO", nome: "Vídeo", gasto: 46.27, i
 ok("anúncios por gasto, depois o gasto sem lead e quem veio sem mídia", linhas.map((x) => x.id).join() === "VIDEO,FORM,outros,indicacao,sem_origem", linhas.map((x) => x.id).join());
 const form = linhas.find((x) => x.id === "FORM")!;
 ok("contagens do anúncio por estação", form.leads === 22 && form.simulacao === 9 && form.documento === 2 && linhas.find((x) => x.id === "VIDEO")!.leads === 2, JSON.stringify(form));
+{
+  const so = porAnuncio([lead(E.conversa, { origem: "whatsapp", anuncio_id: null }), lead(E.conversa, { origem: "formulario", anuncio_id: null }), lead(E.conversa, { origem: "sem_origem", anuncio_id: null }), lead(E.conversa, { origem: "indicacao", anuncio_id: null })], [], 0);
+  const n = (id: string) => so.find((x) => x.id === id)?.leads ?? 0;
+  ok("anúncio sem o cartão fica em 'Anúncio não identificado', o resto em 'Origem não identificada'", n("sem_cartao") === 2 && n("sem_origem") === 1 && n("indicacao") === 1 && so.find((x) => x.id === "sem_cartao")!.nome === "Anúncio não identificado", so.map((x) => `${x.id}:${x.leads}`).join());
+}
 ok("anúncio com lead e sem linha de gasto aparece", porAnuncio(leads, [], 0).some((x) => x.id === "FORM" && x.gasto === null));
 
 // Ponto de um lead que o corretor assumiu por passagem (desfecho "vini:...").

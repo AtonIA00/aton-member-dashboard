@@ -232,10 +232,13 @@ export function porAnuncio(leads: LeadEsteira[], gastos: GastoPorAnuncio[], gast
   const orfaos = [...new Set(leads.map((l) => l.anuncio_id).filter((id): id is string => !!id && !vistos.has(id)))];
   for (const id of orfaos) linhas.push({ id, nome: `Anúncio ${id}`, apoio: "sem gasto no período", gasto: null, ...conta(leads.filter((l) => l.anuncio_id === id)) });
   if (gastoSemLead > 0.005) linhas.push({ id: "outros", nome: "Outros anúncios da conta", apoio: "gasto sem lead na esteira", gasto: gastoSemLead, leads: 0, conversa: 0, simulacao: 0, aceite: 0, documento: 0 });
+  // Veio de anúncio (texto pronto do anúncio ou formulário da Meta), mas o WhatsApp não mandou qual (02/12/2026).
+  const semCartao = leads.filter((l) => !l.anuncio_id && (l.origem === "whatsapp" || l.origem === "formulario"));
+  if (semCartao.length) linhas.push({ id: "sem_cartao", nome: "Anúncio não identificado", apoio: "veio de anúncio, sem dizer qual", gasto: null, ...conta(semCartao) });
   const indicacao = leads.filter((l) => l.origem === "indicacao");
   if (indicacao.length) linhas.push({ id: "indicacao", nome: "Indicação de outro lead", apoio: "sem mídia paga", gasto: null, ...conta(indicacao) });
-  const semOrigem = leads.filter((l) => !l.anuncio_id && l.origem !== "indicacao");
-  if (semOrigem.length) linhas.push({ id: "sem_origem", nome: "Origem não identificada", apoio: "sem mídia paga", gasto: null, ...conta(semOrigem) });
+  const semOrigem = leads.filter((l) => !l.anuncio_id && l.origem === "sem_origem");
+  if (semOrigem.length) linhas.push({ id: "sem_origem", nome: "Origem não identificada", apoio: "sem pista de onde veio", gasto: null, ...conta(semOrigem) });
   return linhas;
 }
 
