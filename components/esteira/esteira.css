@@ -83,6 +83,7 @@
 .es-kpi-r { font-size: 14px; color: var(--es-tx); }
 .es-kpi-v { font-family: var(--es-num); font-weight: 400; font-size: 44px; letter-spacing: -0.03em; color: var(--es-tinta); line-height: 1.15; margin-top: 6px; white-space: nowrap; }
 .es-kpi-a { font-family: var(--es-num); font-weight: 600; font-size: 18px; color: var(--es-tx); white-space: nowrap; }
+.es-kpi-t { font-size: 13px; color: var(--es-mu); margin-top: 2px; white-space: nowrap; }
 .es-regua { position: relative; height: 10px; margin-top: 16px; }
 .es-regua-t { position: absolute; left: 0; right: 0; top: 3.5px; height: 3px; border-radius: 2px; background: #edf0f4; }
 .es-regua-p { position: absolute; left: 0; top: 3.5px; height: 3px; border-radius: 2px; }

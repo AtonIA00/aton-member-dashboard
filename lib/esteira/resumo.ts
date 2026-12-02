@@ -73,7 +73,8 @@ export function regua(valor: number, min: number, ideal: number): Regua {
 
 // ── Resumo ──────────────────────────────────────────────────────────────────
 
-export type Kpi = { rotulo: string; valor: string; apoio: string; v: number; min: number; ideal: number; unidade: "" | "%" };
+/** `doTotal` = quanto a estação representa do total de leads ("2,3% dos leads"); null em Leads e Conversa (02/12/2026). */
+export type Kpi = { rotulo: string; valor: string; apoio: string; doTotal: string | null; v: number; min: number; ideal: number; unidade: "" | "%" };
 
 export type AnuncioEsteira = {
   id: string;
@@ -128,16 +129,17 @@ export function resumir(leads: LeadEsteira[], dias: number, agora: number): Resu
   const d = Math.max(1, dias);
 
   const taxa = (k: number, base: number) => (chegou[base] ? (chegou[k] / chegou[base]) * 100 : 0);
+  const doTotal = (k: number) => `${pct(chegou[k], total)} dos leads`;
   const kpis: Kpi[] = [
-    { rotulo: "Leads", valor: String(total), apoio: `${(total / d).toFixed(1).replace(".", ",")} por dia`, v: total, min: METAS.leadsPorDia.min * d, ideal: METAS.leadsPorDia.ideal * d, unidade: "" },
-    { rotulo: "Conversa", valor: pct(chegou[E.conversa], chegou[E.lead]), apoio: `${chegou[E.conversa]} de ${chegou[E.lead]}`, v: taxa(E.conversa, E.lead), ...METAS.conversa, unidade: "%" },
-    { rotulo: "Simulação", valor: pct(chegou[E.simulacao], chegou[E.conversa]), apoio: `${chegou[E.simulacao]} de ${chegou[E.conversa]}`, v: taxa(E.simulacao, E.conversa), ...METAS.simulacao, unidade: "%" },
-    { rotulo: "Aceite", valor: pct(chegou[E.aceite], chegou[E.simulacao]), apoio: `${chegou[E.aceite]} de ${chegou[E.simulacao]}`, v: taxa(E.aceite, E.simulacao), ...METAS.aceite, unidade: "%" },
-    { rotulo: "1º documento", valor: pct(chegou[E.documento], chegou[E.aceite]), apoio: `${chegou[E.documento]} de ${chegou[E.aceite]}`, v: taxa(E.documento, E.aceite), ...METAS.primeiroDocumento, unidade: "%" },
-    { rotulo: "Documentos completos", valor: pct(chegou[E.completos], chegou[E.documento]), apoio: `${chegou[E.completos]} de ${chegou[E.documento]}`, v: taxa(E.completos, E.documento), ...METAS.documentosCompletos, unidade: "%" },
-    { rotulo: "Crédito aprovado", valor: pct(chegou[E.aprovado], chegou[E.completos]), apoio: `${chegou[E.aprovado]} de ${chegou[E.completos]}`, v: taxa(E.aprovado, E.completos), ...METAS.creditoAprovado, unidade: "%" },
-    { rotulo: "Visita", valor: pct(chegou[E.visita], chegou[E.aprovado]), apoio: `${chegou[E.visita]} de ${chegou[E.aprovado]}`, v: taxa(E.visita, E.aprovado), ...METAS.visita, unidade: "%" },
-    { rotulo: "Venda", valor: pct(chegou[E.venda], chegou[E.visita]), apoio: `${chegou[E.venda]} de ${chegou[E.visita]}`, v: taxa(E.venda, E.visita), ...METAS.venda, unidade: "%" },
+    { rotulo: "Leads", valor: String(total), apoio: `${(total / d).toFixed(1).replace(".", ",")} por dia`, doTotal: null, v: total, min: METAS.leadsPorDia.min * d, ideal: METAS.leadsPorDia.ideal * d, unidade: "" },
+    { rotulo: "Conversa", valor: pct(chegou[E.conversa], chegou[E.lead]), apoio: `${chegou[E.conversa]} de ${chegou[E.lead]}`, doTotal: null, v: taxa(E.conversa, E.lead), ...METAS.conversa, unidade: "%" },
+    { rotulo: "Simulação", valor: pct(chegou[E.simulacao], chegou[E.conversa]), apoio: `${chegou[E.simulacao]} de ${chegou[E.conversa]}`, doTotal: doTotal(E.simulacao), v: taxa(E.simulacao, E.conversa), ...METAS.simulacao, unidade: "%" },
+    { rotulo: "Aceite", valor: pct(chegou[E.aceite], chegou[E.simulacao]), apoio: `${chegou[E.aceite]} de ${chegou[E.simulacao]}`, doTotal: doTotal(E.aceite), v: taxa(E.aceite, E.simulacao), ...METAS.aceite, unidade: "%" },
+    { rotulo: "1º documento", valor: pct(chegou[E.documento], chegou[E.aceite]), apoio: `${chegou[E.documento]} de ${chegou[E.aceite]}`, doTotal: doTotal(E.documento), v: taxa(E.documento, E.aceite), ...METAS.primeiroDocumento, unidade: "%" },
+    { rotulo: "Documentos completos", valor: pct(chegou[E.completos], chegou[E.documento]), apoio: `${chegou[E.completos]} de ${chegou[E.documento]}`, doTotal: doTotal(E.completos), v: taxa(E.completos, E.documento), ...METAS.documentosCompletos, unidade: "%" },
+    { rotulo: "Crédito aprovado", valor: pct(chegou[E.aprovado], chegou[E.completos]), apoio: `${chegou[E.aprovado]} de ${chegou[E.completos]}`, doTotal: doTotal(E.aprovado), v: taxa(E.aprovado, E.completos), ...METAS.creditoAprovado, unidade: "%" },
+    { rotulo: "Visita", valor: pct(chegou[E.visita], chegou[E.aprovado]), apoio: `${chegou[E.visita]} de ${chegou[E.aprovado]}`, doTotal: doTotal(E.visita), v: taxa(E.visita, E.aprovado), ...METAS.visita, unidade: "%" },
+    { rotulo: "Venda", valor: pct(chegou[E.venda], chegou[E.visita]), apoio: `${chegou[E.venda]} de ${chegou[E.visita]}`, doTotal: doTotal(E.venda), v: taxa(E.venda, E.visita), ...METAS.venda, unidade: "%" },
   ];
 
   // Onde os leads estão parados (a soma fecha no total).
