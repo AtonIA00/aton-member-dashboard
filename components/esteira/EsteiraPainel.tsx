@@ -183,6 +183,8 @@ export function EsteiraPainel({ leads, metaAds, agora, dias, periodo, truncado, 
                 <span className="es-kpi-r">{k.rotulo}</span>
                 <span className="es-kpi-v">{k.valor}</span>
                 <span className="es-kpi-a">{k.apoio}</span>
+                {/* Leads e Conversa sem a linha: o espaço fica, para as réguas da linha alinharem. */}
+                <span className="es-kpi-t">{k.doTotal ?? " "}</span>
                 <Regua v={k.v} min={k.min} ideal={k.ideal} />
                 <div className="es-leg">
                   <span>Mín {inteiro(k.min)}{k.unidade}</span>

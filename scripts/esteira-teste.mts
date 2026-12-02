@@ -55,6 +55,7 @@ ok("faixa de KPI vai até a venda", r.kpis.map((k) => k.rotulo).slice(5).join("|
   const k = resumir(fim, 1, AGORA).kpis;
   ok("faixa de KPI: completos, aprovado, visita e venda sobre a estação anterior", k.slice(5).map((x) => `${x.valor} ${x.apoio}`).join(" | ") === "40,0% 4 de 10 | 50,0% 2 de 4 | 50,0% 1 de 2 | 100,0% 1 de 1" && k[5].min === 50 && k[8].ideal === 50, k.slice(5).map((x) => `${x.valor} ${x.apoio}`).join(" | "));
 }
+ok("% do total de leads: sem a linha em Leads e Conversa, o resto sobre o total", r.kpis[0].doTotal === null && r.kpis[1].doTotal === null && r.kpis.slice(2, 6).map((k) => k.doTotal).join(" | ") === "42,3% dos leads | 23,1% dos leads | 11,5% dos leads | 0,0% dos leads", r.kpis.map((k) => k.doTotal).join(" | "));
 ok("meta de leads acompanha os dias do período", r.kpis[0].min === 30 && r.kpis[0].ideal === 45 && r.kpis[0].apoio === "8,7 por dia");
 ok("onde estão parados: a soma fecha no total", r.pontos.reduce((a, p) => a + p.n, 0) === 26 && r.pontos[0].n === 7 && r.pontos[0].texto === "Recebeu a abertura e não respondeu" && r.pontos[0].comLembrete === 7);
 ok("ponto dos documentos diz em qual documento parou", r.pontos.some((p) => p.texto === "Mandou documento e parou em: comprovante de residência" && p.n === 3));
