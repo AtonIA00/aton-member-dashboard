@@ -3,8 +3,12 @@
 //
 // O dashboard padrão mede MQL, agendamento e reunião, que não existem no
 // processo do MCMV. A esteira mede o caminho de verdade, como linha de
-// produção: 11 estações, do lead captado à venda, e onde cada lead está parado.
+// produção: do lead captado à venda, e onde cada lead está parado.
 // Os leads vêm do Aton Core (lib/esteira/fonte.ts); aqui só se soma e desenha.
+//
+// Visita fora da fila (04/12/2026, Murillo): a visita pode ser agendada e feita
+// antes do crédito aprovado, então ela sai da sequência da esteira (FILA) e
+// ganha um bloco próprio, com agendamento, comparecimento e falta.
 
 export type OrigemEsteira = "formulario" | "whatsapp" | "indicacao" | "sem_origem";
 
@@ -26,6 +30,24 @@ export type LembreteEsteira = {
   documento?: boolean;
 };
 
+/** A visita do lead, como o Core devolve desde 04/12/2026 (coluna Visita agendada do quadro). */
+export type VisitaEsteira = {
+  /** Quando a primeira visita foi agendada. null = registrada direto como feita, sem agendamento. */
+  agendada_em: string | null;
+  /** Dia e hora da visita (a última data marcada). */
+  para: string | null;
+  /** Quem agendou a primeira: o corretor pelo quadro ou o agente (visita ao showroom). */
+  por: "quadro" | "agente" | null;
+  /** aguardando = a data ainda não chegou; sem_registro = a data passou e ninguém disse como foi. */
+  resultado: "aguardando" | "sem_registro" | "compareceu" | "nao_compareceu" | "desmarcada";
+  feita_em: string | null;
+  /** Vezes em que o lead não compareceu (mesmo que depois tenha vindo). */
+  no_shows: number;
+  remarcacoes: number;
+  /** O crédito já estava aprovado quando a visita aconteceu (sem visita feita: na data marcada). */
+  credito_aprovado_antes: boolean;
+};
+
 /** Um lead da esteira, como o Core devolve (src/lib/mcmv/esteira-regra.ts do Core). */
 export type LeadEsteira = {
   id: string;
@@ -36,8 +58,10 @@ export type LeadEsteira = {
   origem: OrigemEsteira;
   anuncio_id: string | null;
   faixa_formulario: string | null;
-  /** Uma posição por estação (ESTACOES); quem chegou a uma passou pelas anteriores. */
+  /** Uma posição por estação (ESTACOES); na FILA, quem chegou a uma passou pelas anteriores. */
   estacoes: boolean[];
+  /** Visita agendada ou feita. null = nunca teve visita; sem o campo = Core de antes de 04/12/2026. */
+  visita?: VisitaEsteira | null;
   humano: boolean;
   desfecho: string | null;
   renda: number | null;
@@ -70,12 +94,15 @@ export const ESTACOES: { nome: string; fase: FaseEsteira }[] = [
   { nome: "Primeiro documento", fase: "Documentos" },
   { nome: "Documentos completos", fase: "Documentos" },
   { nome: "Crédito aprovado", fase: "Venda" },
-  { nome: "Visita", fase: "Venda" },
+  { nome: "Visita feita", fase: "Venda" },
   { nome: "Venda", fase: "Venda" },
 ];
 
 /** Índices das estações, para o código não espalhar número solto. */
 export const E = { lead: 0, conversa: 1, renda: 2, perguntas: 3, simulacao: 4, aceite: 5, documento: 6, completos: 7, aprovado: 8, visita: 9, venda: 10 } as const;
+
+/** A sequência da esteira, na ordem. A visita feita (E.visita) fica de fora: não tem lugar fixo no caminho. */
+export const FILA: number[] = [E.lead, E.conversa, E.renda, E.perguntas, E.simulacao, E.aceite, E.documento, E.completos, E.aprovado, E.venda];
 
 /** Cor por fase (categoria, não estado): família "a" do Design System de dashboards. */
 export const COR_FASE: Record<FaseEsteira, string> = { Atendimento: "#0057FF", Documentos: "#00B4F0", Venda: "#0B2E24" };
@@ -104,10 +131,13 @@ export const METAS = {
   documentosCompletos: { min: 50, ideal: 70 },
   /** % de quem completou os documentos e teve o crédito aprovado pelo correspondente. */
   creditoAprovado: { min: 50, ideal: 70 },
-  /** % de quem teve o crédito aprovado e marcou ou fez visita. */
-  visita: { min: 60, ideal: 80 },
-  /** % de quem visitou e assinou o contrato. */
-  venda: { min: 30, ideal: 50 },
+  /**
+   * % de quem teve o crédito aprovado e assinou o contrato. Desde 04/12/2026 a visita saiu da fila, então a venda
+   * é medida sobre o crédito aprovado (antes: visita 60 a 80% do aprovado e venda 30 a 50% da visita).
+   */
+  venda: { min: 20, ideal: 40 },
+  /** % das visitas com hora marcada em que o lead compareceu: compareceu ÷ (compareceu + faltas). Meta de partida. */
+  comparecimento: { min: 60, ideal: 80 },
 } as const;
 
 /** Faixas de renda da família, as mesmas do quadro do agente. */

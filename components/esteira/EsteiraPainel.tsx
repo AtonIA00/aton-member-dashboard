@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { AdIdentity, type HmacParams } from "@/components/dashboard/AdsPerformanceTable";
 // Client-safe: tipos e réguas de vídeo vêm do meta-ads-kpi, nunca do meta-ads (server-only).
 import { adRow, bodyThresholds, duracaoStatus, VIDEO_KPI, VIDEO_MIN_PLAYS, type MetaAdsForTable } from "@/lib/meta-ads-kpi";
-import { COR_FASE, E, ESTACOES, FAIXAS_RENDA, FILTROS_VAZIOS, ROTULO_MIDIA_TOQUE, ROTULO_ORIGEM, ROTULO_SITUACAO_LEMBRETE, type FaseEsteira, type FiltrosEsteira, type LeadEsteira, type OrigemEsteira } from "@/lib/esteira/tipos";
+import { COR_FASE, E, ESTACOES, FAIXAS_RENDA, FILA, FILTROS_VAZIOS, METAS, ROTULO_MIDIA_TOQUE, ROTULO_ORIGEM, ROTULO_SITUACAO_LEMBRETE, type FaseEsteira, type FiltrosEsteira, type LeadEsteira, type OrigemEsteira } from "@/lib/esteira/tipos";
 import { diaHora, duracao, filtrar, filtroRecortaCusto, inteiro, pct, pontoDoLead, porAnuncio, reais, regua, resumir, type GastoPorAnuncio, type PontoEsteira } from "@/lib/esteira/resumo";
 
 type Props = {
@@ -105,6 +105,13 @@ export function EsteiraPainel({ leads, metaAds, agora, dias, periodo, truncado, 
     return { linhas, plays, v3, p75, hook: (v3 / plays) * 100, body: (p75 / plays) * 100, leads: linhas.reduce((a, x) => a + x.leads, 0) };
   }, [metaAds, visiveis, f.anuncio]);
 
+  // Visitas (04/12/2026): fora da fila da esteira, com bloco próprio. Por anúncio, só quem teve visita.
+  const v = r.visitas;
+  const visitasPorAnuncio = useMemo(() => (custo?.linhas ?? porAnuncio(visiveis, [], 0)).filter((a) => a.visitasAgendadas + a.visitasFeitas + a.faltas > 0), [custo, visiveis]);
+  const baseDaTaxa = v.compareceram + v.faltas;
+  const corDaTaxa = v.taxa === null || baseDaTaxa < AMOSTRA_MIN ? "#9aa6b2" : COR_ESTADO[regua(v.taxa, METAS.comparecimento.min, METAS.comparecimento.ideal).estado];
+  const tantos = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
+
   const maxPonto = Math.max(1, ...r.pontos.map((p) => p.n));
   const maiorFaixa = Math.max(1, ...r.faixas.map((x) => x.n));
   const linhasDaTabela = [...visiveis].sort((a, b) => (a.criado_em < b.criado_em ? 1 : -1));
@@ -199,16 +206,19 @@ export function EsteiraPainel({ leads, metaAds, agora, dias, periodo, truncado, 
               <div className="es-cab">
                 <div>
                   <h2>A esteira</h2>
-                  <p className="es-sub">Quantos leads chegaram a cada estação. Em vermelho: quem chegou à anterior e ainda não chegou a esta</p>
+                  <p className="es-sub">Quantos leads chegaram a cada estação. Em vermelho: quem chegou à anterior e ainda não chegou a esta. A visita tem bloco próprio, logo abaixo</p>
                 </div>
               </div>
               {(["Atendimento", "Documentos", "Venda"] as FaseEsteira[]).map((fase) => (
                 <div key={fase}>
                   <div className="es-fase"><i style={{ background: COR_FASE[fase] }} />{fase}</div>
-                  {ESTACOES.map((e, k) => {
+                  {FILA.map((k, i) => {
+                    const e = ESTACOES[k];
                     if (e.fase !== fase) return null;
                     const n = r.chegou[k];
-                    const perda = k > 0 && n > 0 ? r.chegou[k - 1] - n : 0;
+                    // A estação anterior é a anterior da fila: a venda compara com o crédito aprovado, não com a visita.
+                    const antes = i > 0 ? r.chegou[FILA[i - 1]] : 0;
+                    const perda = i > 0 && n > 0 ? antes - n : 0;
                     return (
                       <div className="es-et" key={e.nome}>
                         <span className="es-et-n">{e.nome}</span>
@@ -216,7 +226,7 @@ export function EsteiraPainel({ leads, metaAds, agora, dias, periodo, truncado, 
                           <div className={`es-et-b${n ? "" : " es-z"}`} style={{ width: `${Math.max(n ? 8 : 0, r.total ? (n / r.total) * 100 : 0).toFixed(1)}%`, background: n ? COR_FASE[fase] : undefined }}>{n}</div>
                         </div>
                         <span className="es-et-pc">{pct(n, r.total)}</span>
-                        <span className="es-et-pd">{perda ? `−${perda} (${pct(perda, r.chegou[k - 1])})` : ""}</span>
+                        <span className="es-et-pd">{perda ? `−${perda} (${pct(perda, antes)})` : ""}</span>
                       </div>
                     );
                   })}
@@ -260,6 +270,102 @@ export function EsteiraPainel({ leads, metaAds, agora, dias, periodo, truncado, 
               })}
             </section>
           </div>
+
+          <section className="es-card">
+            <div className="es-cab">
+              <div>
+                <h2>Visitas</h2>
+                <p className="es-sub">Agendamento, comparecimento e falta dos leads desse período. A visita fica fora da esteira: pode acontecer antes do crédito aprovado</p>
+              </div>
+              <span className="es-lado">{tantos(v.agendadas, "agendada", "agendadas")} · {tantos(v.feitas, "feita", "feitas")} · {tantos(v.faltas, "falta", "faltas")}</span>
+            </div>
+            {v.agendadas + v.feitas === 0 ? (
+              <p className="es-nota">Nenhuma visita agendada ou feita para esses leads.</p>
+            ) : (
+              <>
+                <div className="es-resumo">
+                  <div><div className="es-r">Visitas agendadas</div><div className="es-v es-az">{v.agendadas}</div><div className="es-a">{v.peloCorretor} pelo corretor · {v.peloAgente} pelo agente</div></div>
+                  <div><div className="es-r">Compareceram</div><div className="es-v">{v.compareceram}</div><div className="es-a">{v.semAgendar ? `mais ${v.semAgendar} sem agendamento` : "com hora marcada"}</div></div>
+                  <div><div className="es-r">Não compareceram</div><div className="es-v">{v.faltas}</div><div className="es-a">{tantos(v.leadsQueFaltaram, "lead faltou", "leads faltaram")} · {tantos(v.remarcacoes, "remarcação", "remarcações")}</div></div>
+                  <div>
+                    <div className="es-r">Taxa de comparecimento</div>
+                    <div className="es-v">{v.taxa === null ? "sem dado" : `${v.taxa.toFixed(1).replace(".", ",")}%`}</div>
+                    {v.taxa !== null && (
+                      <div className="es-mini"><i style={{ width: `${Math.min(100, v.taxa).toFixed(0)}%`, background: corDaTaxa }} /><b style={{ left: `${METAS.comparecimento.ideal}%` }} /></div>
+                    )}
+                    <div className="es-a">{v.taxa === null ? "nenhuma visita com resultado ainda" : `${v.compareceram} de ${baseDaTaxa} · meta ${METAS.comparecimento.ideal}%`}</div>
+                  </div>
+                  <div><div className="es-r">Aguardando a visita</div><div className="es-v">{v.aguardando}</div><div className="es-a">{[v.semRegistro ? `${tantos(v.semRegistro, "passou", "passaram")} da data sem resultado` : "", v.desmarcadas ? tantos(v.desmarcadas, "desmarcada", "desmarcadas") : ""].filter(Boolean).join(" · ") || "nenhuma passou da data"}</div></div>
+                </div>
+                {v.feitas > 0 && (
+                  <div className="es-insight">
+                    <span>
+                      Visitas feitas: <b>{v.feitas}</b>, com {tantos(v.vendas, "venda", "vendas")}. Com o crédito já aprovado na visita: <b>{v.comCredito.visitas}</b> ({tantos(v.comCredito.vendas, "venda", "vendas")}). Antes do crédito aprovado: <b>{v.semCredito.visitas}</b> ({tantos(v.semCredito.vendas, "venda", "vendas")}).
+                    </span>
+                  </div>
+                )}
+                {v.agenda.length > 0 && (
+                  <>
+                    <div className="es-fase">Agenda de visitas</div>
+                    <div className="es-rol">
+                      <table className="es-tb">
+                        <thead>
+                          <tr><th>Lead</th><th>Visita</th><th>Situação</th><th>Crédito</th><th className="es-num">Faltas</th><th>Agendada por</th></tr>
+                        </thead>
+                        <tbody>
+                          {v.agenda.map((x) => {
+                            const [bg, fg] = x.passou ? ["#FDF0D5", "#9A5B00"] : ["#E4EEFF", "#0047D6"];
+                            return (
+                              <tr key={x.id}>
+                                <td className="es-forte">{x.nome ?? "Sem nome"}{x.telefone_final && <small>final {x.telefone_final}</small>}</td>
+                                <td>{x.para ? diaHora(x.para) : <span className="es-mu">sem data</span>}</td>
+                                <td><span className="es-pil" style={{ background: bg, color: fg }}>{x.passou ? "PASSOU DA DATA, SEM RESULTADO" : "AGUARDANDO"}</span></td>
+                                <td>{x.credito ? "Aprovado" : <span className="es-mu">ainda não aprovado</span>}</td>
+                                <td className="es-num">{x.faltas || ""}</td>
+                                <td>{x.por === "agente" ? "Agente" : "Corretor"}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
+                {visitasPorAnuncio.length > 0 && (
+                  <>
+                    <div className="es-fase">Visitas por anúncio</div>
+                    <div className="es-rol">
+                      <table className="es-tb">
+                        <thead>
+                          <tr><th>Anúncio</th><th className="es-num">Leads</th><th className="es-num">Agendadas</th><th className="es-num">Feitas</th><th className="es-num">Faltas</th><th className="es-num">Vendas</th><th className="es-num">R$ por visita feita</th></tr>
+                        </thead>
+                        <tbody>
+                          {visitasPorAnuncio.map((a) => (
+                            <tr key={a.id}>
+                              <td className="es-forte">
+                                {metaAds?.ads[a.id] ? (
+                                  <div className="es-ident"><AdIdentity idAnuncio={a.id} meta={metaAds.ads[a.id]} hmac={hmac} /></div>
+                                ) : (
+                                  <>{a.nome}<small>{a.apoio}</small></>
+                                )}
+                              </td>
+                              <td className="es-num">{a.leads}</td>
+                              <td className="es-num">{a.visitasAgendadas}</td>
+                              <td className="es-num">{a.visitasFeitas}</td>
+                              <td className="es-num">{a.faltas || ""}</td>
+                              <td className="es-num">{a.vendas || ""}</td>
+                              {/* O gasto é do anúncio inteiro: com filtro de renda, fase ou situação a conta não vale. */}
+                              <td className="es-num">{a.gasto === null || filtroRecortaCusto(f) ? "" : a.visitasFeitas ? reais(a.gasto / a.visitasFeitas) : <span className="es-mu">sem visita feita</span>}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+          </section>
 
           {custo && (
             <section className="es-card">

@@ -5,8 +5,8 @@
  * Os números conferidos aqui são os dos primeiros 26 leads do agente (26 a 28/11/2026), contados
  * à mão no banco do Core antes de a tela existir.
  */
-import { E, FILTROS_VAZIOS, type LeadEsteira } from "../lib/esteira/tipos";
-import { duracao, faixaDaRenda, filtrar, filtroRecortaCusto, pontoDoLead, porAnuncio, regua, resumir } from "../lib/esteira/resumo";
+import { E, FILA, FILTROS_VAZIOS, METAS, type LeadEsteira, type VisitaEsteira } from "../lib/esteira/tipos";
+import { duracao, faixaDaRenda, filtrar, filtroRecortaCusto, pontoDoLead, porAnuncio, regua, resumir, resumirVisitas, ultimaDaFila } from "../lib/esteira/resumo";
 
 let falhas = 0;
 const ok = (nome: string, cond: boolean, det = "") => {
@@ -47,13 +47,13 @@ const leads: LeadEsteira[] = [
 const r = resumir(leads, 3, AGORA);
 ok("26 leads e quantos chegaram a cada estação", r.total === 26 && r.chegou.join() === "26,19,12,12,11,6,3,0,0,0,0", r.chegou.join());
 ok("faixa de KPI: taxas sobre a estação anterior", r.kpis.slice(0, 5).map((k) => k.valor).join(" ") === "26 73,1% 57,9% 54,5% 50,0%" && r.kpis[1].apoio === "19 de 26" && r.kpis[2].apoio === "11 de 19", r.kpis.map((k) => k.valor).join(" "));
-// 30/11/2026: a faixa segue a esteira até a venda (documentos completos, crédito aprovado, visita, venda).
-ok("faixa de KPI vai até a venda", r.kpis.map((k) => k.rotulo).slice(5).join("|") === "Documentos completos|Crédito aprovado|Visita|Venda" && r.kpis[5].apoio === "0 de 3" && r.kpis[8].valor === "0,0%", r.kpis.map((k) => `${k.rotulo}=${k.valor} (${k.apoio})`).join(" | "));
+// 30/11/2026: a faixa segue a esteira até a venda. 04/12/2026: a visita saiu da fila (bloco próprio), a venda fecha a faixa.
+ok("faixa de KPI vai até a venda, sem a visita", r.kpis.length === 8 && r.kpis.map((k) => k.rotulo).slice(5).join("|") === "Documentos completos|Crédito aprovado|Venda" && r.kpis[5].apoio === "0 de 3" && r.kpis[7].valor === "0,0%", r.kpis.map((k) => `${k.rotulo}=${k.valor} (${k.apoio})`).join(" | "));
 {
-  // 10 com 1º documento: 4 completaram, 2 aprovados, 1 visitou e assinou.
+  // 10 com 1º documento: 4 completaram, 2 aprovados, 1 assinou. A venda é medida sobre o crédito aprovado.
   const fim = [...Array.from({ length: 6 }, () => lead(E.documento)), ...Array.from({ length: 2 }, () => lead(E.completos)), lead(E.aprovado), lead(E.venda)];
   const k = resumir(fim, 1, AGORA).kpis;
-  ok("faixa de KPI: completos, aprovado, visita e venda sobre a estação anterior", k.slice(5).map((x) => `${x.valor} ${x.apoio}`).join(" | ") === "40,0% 4 de 10 | 50,0% 2 de 4 | 50,0% 1 de 2 | 100,0% 1 de 1" && k[5].min === 50 && k[8].ideal === 50, k.slice(5).map((x) => `${x.valor} ${x.apoio}`).join(" | "));
+  ok("faixa de KPI: completos e aprovado sobre a estação anterior, venda sobre o crédito aprovado", k.slice(5).map((x) => `${x.valor} ${x.apoio}`).join(" | ") === "40,0% 4 de 10 | 50,0% 2 de 4 | 50,0% 1 de 2" && k[5].min === 50 && k[7].min === METAS.venda.min && k[7].ideal === METAS.venda.ideal, k.slice(5).map((x) => `${x.valor} ${x.apoio}`).join(" | "));
 }
 ok("% do total de leads: sem a linha em Leads e Conversa, o resto sobre o total", r.kpis[0].doTotal === null && r.kpis[1].doTotal === null && r.kpis.slice(2, 6).map((k) => k.doTotal).join(" | ") === "42,3% dos leads | 23,1% dos leads | 11,5% dos leads | 0,0% dos leads", r.kpis.map((k) => k.doTotal).join(" | "));
 ok("meta de leads acompanha os dias do período", r.kpis[0].min === 30 && r.kpis[0].ideal === 45 && r.kpis[0].apoio === "8,7 por dia");
@@ -102,6 +102,53 @@ ok("contagens do anúncio por estação", form.leads === 22 && form.simulacao ==
   ok("anúncio sem o cartão fica em 'Anúncio não identificado', o resto em 'Origem não identificada'", n("sem_cartao") === 2 && n("sem_origem") === 1 && n("indicacao") === 1 && so.find((x) => x.id === "sem_cartao")!.nome === "Anúncio não identificado", so.map((x) => `${x.id}:${x.leads}`).join());
 }
 ok("anúncio com lead e sem linha de gasto aparece", porAnuncio(leads, [], 0).some((x) => x.id === "FORM" && x.gasto === null));
+
+// Visita fora da fila (04/12/2026): agendamento, comparecimento e falta em bloco próprio.
+{
+  const SAB = "2026-11-29T13:00:00.000Z";
+  const vis = (p: Partial<VisitaEsteira> = {}): VisitaEsteira => ({ agendada_em: T(100), para: SAB, por: "quadro", resultado: "aguardando", feita_em: null, no_shows: 0, remarcacoes: 0, credito_aprovado_antes: false, ...p });
+  /** Lead que chegou até `ate` na fila; `visitou` liga a estação da visita feita (fora da fila). */
+  const fila = (ate: number, visitou: boolean, p: Partial<LeadEsteira> = {}) => lead(ate, { estacoes: Array.from({ length: 11 }, (_, k) => (k === E.visita ? visitou : FILA.includes(k) && k <= ate)), ...p });
+
+  ok("a fila não tem a visita e termina na venda", !FILA.includes(E.visita) && FILA.length === 10 && FILA[FILA.length - 1] === E.venda && FILA[FILA.length - 2] === E.aprovado);
+  ok("última estação da fila ignora a visita feita", ultimaDaFila(fila(E.documento, true)) === E.documento && ultimaDaFila(fila(E.lead, true)) === E.lead && ultimaDaFila(fila(E.venda, false)) === E.venda);
+  ok("visitou sem crédito aprovado: o ponto segue o dos documentos", pontoDoLead(fila(E.documento, true, { doc_da_vez: "a CNH", visita: vis({ resultado: "compareceu", feita_em: T(200) }) })).texto === "Mandou documento e parou em: CNH");
+  ok("crédito aprovado: sem visita, com visita agendada e com visita feita são pontos diferentes", pontoDoLead(fila(E.aprovado, false)).texto === "Crédito aprovado, sem visita agendada" && pontoDoLead(fila(E.aprovado, false, { visita: vis() })).texto === "Crédito aprovado, com visita agendada" && pontoDoLead(fila(E.aprovado, false, { visita: vis({ resultado: "sem_registro" }) })).chave === "p8a" && pontoDoLead(fila(E.aprovado, true, { visita: vis({ resultado: "compareceu" }) })).texto === "Crédito aprovado e visita feita, em negociação");
+  ok("crédito aprovado com falta ou visita desmarcada volta a 'sem visita agendada'", pontoDoLead(fila(E.aprovado, false, { visita: vis({ resultado: "nao_compareceu", no_shows: 1 }) })).chave === "p8" && pontoDoLead(fila(E.aprovado, false, { visita: vis({ resultado: "desmarcada" }) })).chave === "p8");
+  ok("venda sem visita é venda fechada", pontoDoLead(fila(E.venda, false)).chave === "p10");
+
+  const carteira = [
+    fila(E.documento, false, { anuncio_id: "A", visita: vis({ para: "2026-12-06T13:00:00.000Z" }) }), // aguardando, sem crédito
+    fila(E.aprovado, false, { anuncio_id: "A", visita: vis({ para: SAB, resultado: "sem_registro", por: "agente", no_shows: 1, remarcacoes: 1 }) }), // passou da data
+    fila(E.aceite, true, { anuncio_id: "A", visita: vis({ resultado: "compareceu", feita_em: T(300) }) }), // veio sem crédito
+    fila(E.venda, true, { anuncio_id: "A", visita: vis({ resultado: "compareceu", feita_em: T(300), credito_aprovado_antes: true, no_shows: 1, remarcacoes: 1 }) }), // faltou, remarcou, veio e comprou
+    fila(E.aprovado, true, { anuncio_id: "B", visita: vis({ agendada_em: null, para: null, por: null, resultado: "compareceu", feita_em: T(300), credito_aprovado_antes: true }) }), // visita direta, sem agendar
+    fila(E.simulacao, false, { anuncio_id: "B", visita: vis({ resultado: "nao_compareceu", no_shows: 2, remarcacoes: 1 }) }), // faltou duas vezes
+    fila(E.simulacao, false, { anuncio_id: "B", visita: vis({ resultado: "desmarcada" }) }),
+    fila(E.venda, false, { anuncio_id: "B" }), // vendeu sem visita registrada
+    fila(E.conversa, false, { anuncio_id: "B", visita: null }),
+  ];
+  const v = resumirVisitas(carteira);
+  ok("visitas: agendadas e quem agendou", v.agendadas === 6 && v.peloCorretor === 5 && v.peloAgente === 1, JSON.stringify([v.agendadas, v.peloCorretor, v.peloAgente]));
+  ok("visitas: feitas, com hora marcada e sem agendamento", v.feitas === 3 && v.compareceram === 2 && v.semAgendar === 1, JSON.stringify([v.feitas, v.compareceram, v.semAgendar]));
+  ok("visitas: a falta conta por vez, mesmo de quem depois veio", v.faltas === 4 && v.leadsQueFaltaram === 3 && v.remarcacoes === 3, JSON.stringify([v.faltas, v.leadsQueFaltaram, v.remarcacoes]));
+  ok("taxa de comparecimento = compareceram ÷ (compareceram + faltas)", v.taxa !== null && Math.abs(v.taxa - (2 / 6) * 100) < 1e-9, String(v.taxa));
+  ok("visitas: aguardando, sem resultado e desmarcadas", v.aguardando === 1 && v.semRegistro === 1 && v.desmarcadas === 1);
+  ok("visita e venda, com e sem crédito aprovado na visita", v.vendas === 1 && v.comCredito.visitas === 2 && v.comCredito.vendas === 1 && v.semCredito.visitas === 1 && v.semCredito.vendas === 0, JSON.stringify([v.vendas, v.comCredito, v.semCredito]));
+  ok("agenda: quem passou da data primeiro (mais antiga), com crédito e faltas", v.agenda.length === 2 && v.agenda[0].passou && v.agenda[0].credito && v.agenda[0].faltas === 1 && v.agenda[0].por === "agente" && !v.agenda[1].passou && !v.agenda[1].credito, JSON.stringify(v.agenda));
+  ok("sem visita nenhuma: tudo zero e taxa vazia", resumirVisitas(leads).agendadas === 0 && resumirVisitas(leads).feitas === 0 && resumirVisitas(leads).taxa === null && resumirVisitas(leads).agenda.length === 0);
+
+  const rv = resumir(carteira, 1, AGORA);
+  ok("resumo: a visita não entra na fila nem na maior perda", rv.visitas.feitas === 3 && rv.chegou[E.visita] === 3 && rv.kpis.every((k) => !k.rotulo.includes("Visita")) && rv.maiorPerda?.de !== "Visita feita" && rv.maiorPerda?.para !== "Visita feita");
+  ok("venda sobre o crédito aprovado (a venda puxa o aprovado, não a visita)", rv.kpis[7].apoio === `${rv.chegou[E.venda]} de ${rv.chegou[E.aprovado]}` && rv.chegou[E.venda] === 2 && rv.chegou[E.aprovado] === 4, rv.kpis[7].apoio);
+  ok("Core antigo (sem o campo visita): a estação da visita ainda conta como visita feita", resumirVisitas([fila(E.aprovado, true)]).feitas === 1 && resumirVisitas([fila(E.aprovado, true)]).semAgendar === 1 && resumirVisitas([fila(E.aprovado, true)]).comCredito.visitas === 1);
+
+  const pa = porAnuncio(carteira, [{ id: "A", nome: "Anúncio A", gasto: 300, impressoes: 1000, cliques: 30 }], 10);
+  const a = pa.find((x) => x.id === "A")!;
+  const b = pa.find((x) => x.id === "B")!;
+  ok("por anúncio: agendadas, feitas, faltas e vendas", a.visitasAgendadas === 4 && a.visitasFeitas === 2 && a.faltas === 2 && a.vendas === 1 && b.visitasAgendadas === 2 && b.visitasFeitas === 1 && b.faltas === 2 && b.vendas === 1 && b.gasto === null, JSON.stringify([a, b]));
+  ok("gasto sem lead não tem visita", pa.find((x) => x.id === "outros")?.visitasFeitas === 0 && pa.find((x) => x.id === "outros")?.leads === 0);
+}
 
 // Ponto de um lead que o corretor assumiu por passagem (desfecho "vini:...").
 ok("lead passado ao corretor conta como corretor, não como saída", pontoDoLead(lead(E.simulacao, { desfecho: "vini:pediu_ligacao" })).grupo === "Corretor");
