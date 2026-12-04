@@ -2,7 +2,7 @@
 // Recebe os leads do Core e devolve tudo que a tela mostra. Roda no navegador
 // a cada troca de filtro, então não lê nada de fora.
 
-import { E, ESTACOES, FAIXAS_RENDA, METAS, ORDEM_MIDIA_TOQUE, ORDEM_SITUACAO_LEMBRETE, type FaseEsteira, type FiltrosEsteira, type LeadEsteira, type MidiaToque } from "./tipos";
+import { E, ESTACOES, FAIXAS_RENDA, FILA, METAS, ORDEM_MIDIA_TOQUE, ORDEM_SITUACAO_LEMBRETE, type FaseEsteira, type FiltrosEsteira, type LeadEsteira, type MidiaToque, type VisitaEsteira } from "./tipos";
 
 // ── Onde o lead está agora (um ponto por lead) ──────────────────────────────
 
@@ -17,10 +17,20 @@ function textoDoDesfecho(d: string): string {
   return "Saiu da esteira";
 }
 
+/** Última estação da fila a que o lead chegou. A visita feita não conta: ela fica fora da fila. */
+export function ultimaDaFila(l: LeadEsteira): number {
+  for (let i = FILA.length - 1; i > 0; i--) if (l.estacoes[FILA[i]]) return FILA[i];
+  return E.lead;
+}
+
+/** O lead visitou (estação da visita feita ou resultado "compareceu" na visita)? */
+export const visitou = (l: LeadEsteira) => !!l.estacoes[E.visita] || l.visita?.resultado === "compareceu";
+const visitaEmAberto = (v: VisitaEsteira | null | undefined) => v?.resultado === "aguardando" || v?.resultado === "sem_registro";
+
 export function pontoDoLead(l: LeadEsteira): PontoEsteira {
   if (l.desfecho && !l.desfecho.startsWith("vini")) return { chave: `saiu:${textoDoDesfecho(l.desfecho)}`, texto: textoDoDesfecho(l.desfecho), grupo: "Saída" };
   if (l.humano || l.desfecho) return { chave: "corretor", texto: "Em atendimento com o corretor", grupo: "Corretor" };
-  const u = l.estacoes.lastIndexOf(true);
+  const u = ultimaDaFila(l);
   if (u <= E.lead) return { chave: "p0", texto: "Recebeu a abertura e não respondeu", grupo: "Atendimento" };
   if (u === E.conversa) return { chave: "p1", texto: "Escreveu e parou antes de dizer a renda", grupo: "Atendimento" };
   if (u === E.renda) return { chave: "p2", texto: "Parou no meio das perguntas", grupo: "Atendimento" };
@@ -32,8 +42,11 @@ export function pontoDoLead(l: LeadEsteira): PontoEsteira {
     return { chave: `p6:${doc}`, texto: `Mandou documento e parou em: ${doc}`, grupo: "Documentos" };
   }
   if (u === E.completos) return { chave: "p7", texto: "Documentos completos, em análise de crédito", grupo: "Documentos" };
-  if (u === E.aprovado) return { chave: "p8", texto: "Crédito aprovado, aguardando visita", grupo: "Venda" };
-  if (u === E.visita) return { chave: "p9", texto: "Visita marcada ou feita", grupo: "Venda" };
+  if (u === E.aprovado) {
+    if (visitou(l)) return { chave: "p8v", texto: "Crédito aprovado e visita feita, em negociação", grupo: "Venda" };
+    if (visitaEmAberto(l.visita)) return { chave: "p8a", texto: "Crédito aprovado, com visita agendada", grupo: "Venda" };
+    return { chave: "p8", texto: "Crédito aprovado, sem visita agendada", grupo: "Venda" };
+  }
   return { chave: "p10", texto: "Venda fechada", grupo: "Venda" };
 }
 
@@ -86,6 +99,43 @@ export type AnuncioEsteira = {
   simulacao: number;
   aceite: number;
   documento: number;
+  /** Leads com visita agendada alguma vez. */
+  visitasAgendadas: number;
+  /** Leads que visitaram (com ou sem agendamento). */
+  visitasFeitas: number;
+  /** Faltas à visita (uma por vez que o lead não compareceu). */
+  faltas: number;
+  vendas: number;
+};
+
+/** Uma linha da agenda de visitas: quem ainda vai visitar e quem passou da data sem resultado. */
+export type VisitaNaAgenda = { id: string; nome: string | null; telefone_final: string; para: string | null; passou: boolean; credito: boolean; faltas: number; por: VisitaEsteira["por"] };
+
+export type ResumoVisitas = {
+  /** Leads com visita agendada alguma vez. */
+  agendadas: number;
+  peloCorretor: number;
+  peloAgente: number;
+  /** Leads que visitaram, com ou sem agendamento. */
+  feitas: number;
+  /** Visitaram com hora marcada (base da taxa de comparecimento). */
+  compareceram: number;
+  /** Visita registrada direto como feita, sem agendamento. */
+  semAgendar: number;
+  /** Faltas: uma por vez que um lead não compareceu, mesmo que depois tenha vindo. */
+  faltas: number;
+  leadsQueFaltaram: number;
+  /** compareceram ÷ (compareceram + faltas), em %. null = nenhuma visita com resultado. */
+  taxa: number | null;
+  aguardando: number;
+  semRegistro: number;
+  desmarcadas: number;
+  remarcacoes: number;
+  /** Visitaram e fecharam a venda. */
+  vendas: number;
+  comCredito: { visitas: number; vendas: number };
+  semCredito: { visitas: number; vendas: number };
+  agenda: VisitaNaAgenda[];
 };
 
 export type GastoPorAnuncio = { id: string; nome: string; gasto: number; impressoes: number; cliques: number };
@@ -102,6 +152,7 @@ export type ResumoEsteira = {
   totalLembretes: number;
   totalRetomadas: number;
   totalDocumentos: number;
+  visitas: ResumoVisitas;
   ciclo: { rotulo: string; minutos: number | null; n: number }[];
   faixas: { rotulo: string; n: number }[];
   comRenda: number;
@@ -118,6 +169,39 @@ export function mediana(xs: number[]): number | null {
 }
 
 const minutos = (a: string | null, b: string | null) => (a && b ? (Date.parse(b) - Date.parse(a)) / 60000 : NaN);
+
+/** As visitas dos leads: agendamento, comparecimento e falta (04/12/2026). Conta por lead; a falta conta por vez. */
+export function resumirVisitas(leads: LeadEsteira[]): ResumoVisitas {
+  const comAgenda = leads.filter((l) => !!l.visita?.agendada_em);
+  const quemVisitou = leads.filter(visitou);
+  const compareceram = quemVisitou.filter((l) => !!l.visita?.agendada_em).length;
+  const faltas = leads.reduce((a, l) => a + (l.visita?.no_shows ?? 0), 0);
+  const parte = (ls: LeadEsteira[]) => ({ visitas: ls.length, vendas: ls.filter((l) => l.estacoes[E.venda]).length });
+  const comCredito = quemVisitou.filter((l) => (l.visita ? l.visita.credito_aprovado_antes : !!l.estacoes[E.aprovado]));
+  const agenda: VisitaNaAgenda[] = leads
+    .filter((l) => !visitou(l) && (l.visita?.resultado === "aguardando" || l.visita?.resultado === "sem_registro"))
+    .map((l) => ({ id: l.id, nome: l.nome, telefone_final: l.telefone_final, para: l.visita!.para, passou: l.visita!.resultado === "sem_registro", credito: !!l.estacoes[E.aprovado], faltas: l.visita!.no_shows, por: l.visita!.por }))
+    .sort((a, b) => String(a.para ?? "9").localeCompare(String(b.para ?? "9")));
+  return {
+    agendadas: comAgenda.length,
+    peloCorretor: comAgenda.filter((l) => l.visita!.por !== "agente").length,
+    peloAgente: comAgenda.filter((l) => l.visita!.por === "agente").length,
+    feitas: quemVisitou.length,
+    compareceram,
+    semAgendar: quemVisitou.length - compareceram,
+    faltas,
+    leadsQueFaltaram: leads.filter((l) => (l.visita?.no_shows ?? 0) > 0).length,
+    taxa: compareceram + faltas ? (compareceram / (compareceram + faltas)) * 100 : null,
+    aguardando: agenda.filter((x) => !x.passou).length,
+    semRegistro: agenda.filter((x) => x.passou).length,
+    desmarcadas: leads.filter((l) => !visitou(l) && l.visita?.resultado === "desmarcada").length,
+    remarcacoes: leads.reduce((a, l) => a + (l.visita?.remarcacoes ?? 0), 0),
+    vendas: parte(quemVisitou).vendas,
+    comCredito: parte(comCredito),
+    semCredito: parte(quemVisitou.filter((l) => !comCredito.includes(l))),
+    agenda,
+  };
+}
 
 /**
  * `dias` = quantos dias o período cobre (para a meta de leads por dia). `agora` vem de quem chama, para
@@ -138,8 +222,8 @@ export function resumir(leads: LeadEsteira[], dias: number, agora: number): Resu
     { rotulo: "1º documento", valor: pct(chegou[E.documento], chegou[E.aceite]), apoio: `${chegou[E.documento]} de ${chegou[E.aceite]}`, doTotal: doTotal(E.documento), v: taxa(E.documento, E.aceite), ...METAS.primeiroDocumento, unidade: "%" },
     { rotulo: "Documentos completos", valor: pct(chegou[E.completos], chegou[E.documento]), apoio: `${chegou[E.completos]} de ${chegou[E.documento]}`, doTotal: doTotal(E.completos), v: taxa(E.completos, E.documento), ...METAS.documentosCompletos, unidade: "%" },
     { rotulo: "Crédito aprovado", valor: pct(chegou[E.aprovado], chegou[E.completos]), apoio: `${chegou[E.aprovado]} de ${chegou[E.completos]}`, doTotal: doTotal(E.aprovado), v: taxa(E.aprovado, E.completos), ...METAS.creditoAprovado, unidade: "%" },
-    { rotulo: "Visita", valor: pct(chegou[E.visita], chegou[E.aprovado]), apoio: `${chegou[E.visita]} de ${chegou[E.aprovado]}`, doTotal: doTotal(E.visita), v: taxa(E.visita, E.aprovado), ...METAS.visita, unidade: "%" },
-    { rotulo: "Venda", valor: pct(chegou[E.venda], chegou[E.visita]), apoio: `${chegou[E.venda]} de ${chegou[E.visita]}`, doTotal: doTotal(E.venda), v: taxa(E.venda, E.visita), ...METAS.venda, unidade: "%" },
+    // A visita saiu da fila (04/12/2026): a venda é medida sobre o crédito aprovado, e a visita tem bloco próprio.
+    { rotulo: "Venda", valor: pct(chegou[E.venda], chegou[E.aprovado]), apoio: `${chegou[E.venda]} de ${chegou[E.aprovado]}`, doTotal: doTotal(E.venda), v: taxa(E.venda, E.aprovado), ...METAS.venda, unidade: "%" },
   ];
 
   // Onde os leads estão parados (a soma fecha no total).
@@ -154,8 +238,8 @@ export function resumir(leads: LeadEsteira[], dias: number, agora: number): Resu
   const pontos = [...porPonto.values()].sort((a, b) => b.n - a.n || a.texto.localeCompare(b.texto));
 
   // Maior perda entre estações em que alguém já chegou; empate em quantidade decide pela taxa.
-  const perdas = ESTACOES.slice(1)
-    .map((e, i) => ({ de: ESTACOES[i].nome, para: e.nome, n: chegou[i] - chegou[i + 1], base: chegou[i], chegouAqui: chegou[i + 1] }))
+  const perdas = FILA.slice(1)
+    .map((k, i) => ({ de: ESTACOES[FILA[i]].nome, para: ESTACOES[k].nome, n: chegou[FILA[i]] - chegou[k], base: chegou[FILA[i]], chegouAqui: chegou[k] }))
     .filter((p) => p.base > 0 && p.chegouAqui > 0 && p.n > 0)
     .sort((a, b) => b.n - a.n || b.n / b.base - a.n / a.base);
   const maiorPerda = perdas[0] ? { de: perdas[0].de, para: perdas[0].para, n: perdas[0].n, base: perdas[0].base } : null;
@@ -204,6 +288,7 @@ export function resumir(leads: LeadEsteira[], dias: number, agora: number): Resu
     totalLembretes: lembretes.reduce((a, x) => a + x.lembretes, 0),
     totalRetomadas: lembretes.reduce((a, x) => a + x.voltaram, 0),
     totalDocumentos: lembretes.reduce((a, x) => a + x.documentos, 0),
+    visitas: resumirVisitas(leads),
     ciclo,
     faixas,
     comRenda: comRenda.length,
@@ -221,7 +306,17 @@ export function resumir(leads: LeadEsteira[], dias: number, agora: number): Resu
 
 /** Linhas da tabela de custo por anúncio: os anúncios com gasto ou com lead, mais quem veio sem mídia paga. */
 export function porAnuncio(leads: LeadEsteira[], gastos: GastoPorAnuncio[], gastoSemLead: number): AnuncioEsteira[] {
-  const conta = (ls: LeadEsteira[]) => ({ leads: ls.length, conversa: ls.filter((l) => l.estacoes[E.conversa]).length, simulacao: ls.filter((l) => l.estacoes[E.simulacao]).length, aceite: ls.filter((l) => l.estacoes[E.aceite]).length, documento: ls.filter((l) => l.estacoes[E.documento]).length });
+  const conta = (ls: LeadEsteira[]) => ({
+    leads: ls.length,
+    conversa: ls.filter((l) => l.estacoes[E.conversa]).length,
+    simulacao: ls.filter((l) => l.estacoes[E.simulacao]).length,
+    aceite: ls.filter((l) => l.estacoes[E.aceite]).length,
+    documento: ls.filter((l) => l.estacoes[E.documento]).length,
+    visitasAgendadas: ls.filter((l) => !!l.visita?.agendada_em).length,
+    visitasFeitas: ls.filter(visitou).length,
+    faltas: ls.reduce((a, l) => a + (l.visita?.no_shows ?? 0), 0),
+    vendas: ls.filter((l) => l.estacoes[E.venda]).length,
+  });
   const linhas: AnuncioEsteira[] = [];
   const vistos = new Set<string>();
   for (const g of [...gastos].sort((a, b) => b.gasto - a.gasto)) {
@@ -231,7 +326,7 @@ export function porAnuncio(leads: LeadEsteira[], gastos: GastoPorAnuncio[], gast
   // Anúncio com lead na esteira e sem linha de gasto (a Meta não devolveu no período).
   const orfaos = [...new Set(leads.map((l) => l.anuncio_id).filter((id): id is string => !!id && !vistos.has(id)))];
   for (const id of orfaos) linhas.push({ id, nome: `Anúncio ${id}`, apoio: "sem gasto no período", gasto: null, ...conta(leads.filter((l) => l.anuncio_id === id)) });
-  if (gastoSemLead > 0.005) linhas.push({ id: "outros", nome: "Outros anúncios da conta", apoio: "gasto sem lead na esteira", gasto: gastoSemLead, leads: 0, conversa: 0, simulacao: 0, aceite: 0, documento: 0 });
+  if (gastoSemLead > 0.005) linhas.push({ id: "outros", nome: "Outros anúncios da conta", apoio: "gasto sem lead na esteira", gasto: gastoSemLead, ...conta([]) });
   // Veio de anúncio (texto pronto do anúncio ou formulário da Meta), mas o WhatsApp não mandou qual (02/12/2026).
   const semCartao = leads.filter((l) => !l.anuncio_id && (l.origem === "whatsapp" || l.origem === "formulario"));
   if (semCartao.length) linhas.push({ id: "sem_cartao", nome: "Anúncio não identificado", apoio: "veio de anúncio, sem dizer qual", gasto: null, ...conta(semCartao) });

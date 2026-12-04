@@ -76,7 +76,7 @@
 .es-limpar { height: 30px; padding: 0 4px; border: 0; background: none; font: inherit; font-size: 12px; font-weight: 600; color: var(--es-az); cursor: pointer; }
 
 /* faixa de KPI */
-/* 9 cartões: Atendimento e Documentos na 1ª linha, o resto da esteira na 2ª (cada linha começa sem divisória) */
+/* 8 cartões (a visita saiu da fila em 04/12/2026): cinco na 1ª linha, o resto da esteira na 2ª (cada linha começa sem divisória) */
 .es-kpis { border-radius: 24px; padding: 26px 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); row-gap: 30px; }
 .es-kpi { padding: 0 22px; border-left: 1px solid var(--es-div); display: flex; flex-direction: column; min-width: 0; }
 .es-kpi:nth-child(5n+1) { border-left: 0; }
