@@ -105,7 +105,7 @@ export function EsteiraPainel({ leads, metaAds, agora, dias, periodo, truncado, 
     return { linhas, plays, v3, p75, hook: (v3 / plays) * 100, body: (p75 / plays) * 100, leads: linhas.reduce((a, x) => a + x.leads, 0) };
   }, [metaAds, visiveis, f.anuncio]);
 
-  // Visitas (04/12/2026): fora da fila da esteira, com bloco próprio. Por anúncio, só quem teve visita.
+  // Visitas (04/12/2026): bloco próprio com agendamento, comparecimento e falta. Por anúncio, só quem teve visita.
   const v = r.visitas;
   const visitasPorAnuncio = useMemo(() => (custo?.linhas ?? porAnuncio(visiveis, [], 0)).filter((a) => a.visitasAgendadas + a.visitasFeitas + a.faltas > 0), [custo, visiveis]);
   const baseDaTaxa = v.compareceram + v.faltas;
@@ -206,7 +206,7 @@ export function EsteiraPainel({ leads, metaAds, agora, dias, periodo, truncado, 
               <div className="es-cab">
                 <div>
                   <h2>A esteira</h2>
-                  <p className="es-sub">Quantos leads chegaram a cada estação. Em vermelho: quem chegou à anterior e ainda não chegou a esta. A visita tem bloco próprio, logo abaixo</p>
+                  <p className="es-sub">Quantos leads chegaram a cada estação. Em vermelho: quem chegou à anterior e ainda não chegou a esta. Da análise de crédito em diante, conta a coluna do lead no quadro</p>
                 </div>
               </div>
               {(["Atendimento", "Documentos", "Venda"] as FaseEsteira[]).map((fase) => (
@@ -216,7 +216,6 @@ export function EsteiraPainel({ leads, metaAds, agora, dias, periodo, truncado, 
                     const e = ESTACOES[k];
                     if (e.fase !== fase) return null;
                     const n = r.chegou[k];
-                    // A estação anterior é a anterior da fila: a venda compara com o crédito aprovado, não com a visita.
                     const antes = i > 0 ? r.chegou[FILA[i - 1]] : 0;
                     const perda = i > 0 && n > 0 ? antes - n : 0;
                     return (
@@ -275,7 +274,7 @@ export function EsteiraPainel({ leads, metaAds, agora, dias, periodo, truncado, 
             <div className="es-cab">
               <div>
                 <h2>Visitas</h2>
-                <p className="es-sub">Agendamento, comparecimento e falta dos leads desse período. A visita fica fora da esteira: pode acontecer antes do crédito aprovado</p>
+                <p className="es-sub">Agendamento, comparecimento e falta dos leads desse período</p>
               </div>
               <span className="es-lado">{tantos(v.agendadas, "agendada", "agendadas")} · {tantos(v.feitas, "feita", "feitas")} · {tantos(v.faltas, "falta", "faltas")}</span>
             </div>
