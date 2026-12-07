@@ -97,6 +97,12 @@ const linhas = porAnuncio(leads, [{ id: "VIDEO", nome: "Vídeo", gasto: 46.27, i
 ok("anúncios por gasto, depois o gasto sem lead e quem veio sem mídia", linhas.map((x) => x.id).join() === "VIDEO,FORM,outros,indicacao,sem_origem", linhas.map((x) => x.id).join());
 const form = linhas.find((x) => x.id === "FORM")!;
 ok("contagens do anúncio por estação", form.leads === 22 && form.simulacao === 9 && form.documento === 2 && linhas.find((x) => x.id === "VIDEO")!.leads === 2, JSON.stringify(form));
+// 07/12/2026: MQL = documentos completos, para o R$ por MQL de cada criativo.
+ok("MQL do anúncio = leads com documentos completos", form.completos === leads.filter((l) => l.anuncio_id === "FORM" && l.estacoes[E.completos]).length && linhas.find((x) => x.id === "outros")!.completos === 0, String(form.completos));
+{
+  const mql = porAnuncio([lead(E.completos, { anuncio_id: "M" }), lead(E.aprovado, { anuncio_id: "M" }), lead(E.documento, { anuncio_id: "M" })], [{ id: "M", nome: "M", gasto: 90, impressoes: 1, cliques: 1 }], 0).find((x) => x.id === "M")!;
+  ok("quem passou dos documentos completos também conta como MQL", mql.completos === 2 && mql.documento === 3, JSON.stringify(mql));
+}
 {
   const so = porAnuncio([lead(E.conversa, { origem: "whatsapp", anuncio_id: null }), lead(E.conversa, { origem: "formulario", anuncio_id: null }), lead(E.conversa, { origem: "sem_origem", anuncio_id: null }), lead(E.conversa, { origem: "indicacao", anuncio_id: null })], [], 0);
   const n = (id: string) => so.find((x) => x.id === id)?.leads ?? 0;

@@ -377,18 +377,20 @@ export function EsteiraPainel({ leads, metaAds, agora, dias, periodo, truncado, 
               {filtroRecortaCusto(f) ? (
                 <p className="es-nota">O custo por estação aparece sem filtro de renda, fase ou situação: o gasto é do anúncio inteiro, não só dos leads filtrados.</p>
               ) : (
-                <div className="es-resumo">
+                <div className="es-resumo es-resumo-6">
                   <div><div className="es-r">Investimento</div><div className="es-v es-az">{reais(custo.gasto)}</div><div className="es-a">Meta Ads no período</div></div>
                   <div><div className="es-r">Custo por lead</div><div className="es-v">{r.total ? reais(custo.gasto / r.total) : "sem lead"}</div><div className="es-a">{r.total} leads na esteira</div></div>
                   <div><div className="es-r">Custo por simulação</div><div className="es-v">{r.chegou[E.simulacao] ? reais(custo.gasto / r.chegou[E.simulacao]) : "sem dado"}</div><div className="es-a">{r.chegou[E.simulacao]} simulações entregues</div></div>
                   <div><div className="es-r">Custo por aceite</div><div className="es-v">{r.chegou[E.aceite] ? reais(custo.gasto / r.chegou[E.aceite]) : "sem dado"}</div><div className="es-a">{r.chegou[E.aceite]} aceitaram enviar documentos</div></div>
-                  <div><div className="es-r">Custo por lead com documento</div><div className="es-v">{r.chegou[E.documento] ? reais(custo.gasto / r.chegou[E.documento]) : "sem dado"}</div><div className="es-a">{r.chegou[E.documento]} enviaram o primeiro</div></div>
+                  <div><div className="es-r">Custo por 1º documento</div><div className="es-v">{r.chegou[E.documento] ? reais(custo.gasto / r.chegou[E.documento]) : "sem dado"}</div><div className="es-a">{r.chegou[E.documento]} enviaram o primeiro</div></div>
+                  {/* MQL = documentos completos (reunião de 07/12/2026). */}
+                  <div><div className="es-r">Custo por MQL</div><div className="es-v">{r.chegou[E.completos] ? reais(custo.gasto / r.chegou[E.completos]) : "sem dado"}</div><div className="es-a">{r.chegou[E.completos]} com documentos completos</div></div>
                 </div>
               )}
               <div className="es-rol">
                 <table className="es-tb">
                   <thead>
-                    <tr><th>Anúncio</th><th className="es-num">Invest.</th><th className="es-num">Leads</th><th className="es-num">Custo por lead</th><th className="es-num">% conversa</th><th className="es-num">% simulação</th><th className="es-num">% aceite</th><th className="es-num">% documento</th><th className="es-num">R$ por simulação</th></tr>
+                    <tr><th>Anúncio</th><th className="es-num">Invest.</th><th className="es-num">Leads</th><th className="es-num">Custo por lead</th><th className="es-num">% conversa</th><th className="es-num">% simulação</th><th className="es-num">% aceite</th><th className="es-num">% documento</th><th className="es-num">R$ por simulação</th><th className="es-num">R$ por MQL</th></tr>
                   </thead>
                   <tbody>
                     {custo.linhas.map((a) => (
@@ -411,6 +413,9 @@ export function EsteiraPainel({ leads, metaAds, agora, dias, periodo, truncado, 
                         <Taxa a={a.aceite} b={a.leads} />
                         <Taxa a={a.documento} b={a.leads} />
                         <td className="es-num">{a.gasto === null ? "" : a.simulacao ? reais(a.gasto / a.simulacao) : <span className="es-mu">sem simulação</span>}</td>
+                        <td className="es-num">
+                          {a.gasto === null ? (a.completos ? <span className="es-mu">{a.completos} MQL</span> : "") : a.completos ? <>{reais(a.gasto / a.completos)}<small>{a.completos} MQL</small></> : <span className="es-mu">sem MQL</span>}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

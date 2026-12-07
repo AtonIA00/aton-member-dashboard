@@ -97,6 +97,8 @@ export type AnuncioEsteira = {
   simulacao: number;
   aceite: number;
   documento: number;
+  /** MQL: leads com os documentos completos (definição da reunião de 07/12/2026). */
+  completos: number;
   /** Leads com visita agendada alguma vez. */
   visitasAgendadas: number;
   /** Leads que visitaram (com ou sem agendamento). */
@@ -313,6 +315,7 @@ export function porAnuncio(leads: LeadEsteira[], gastos: GastoPorAnuncio[], gast
     simulacao: ls.filter((l) => l.estacoes[E.simulacao]).length,
     aceite: ls.filter((l) => l.estacoes[E.aceite]).length,
     documento: ls.filter((l) => l.estacoes[E.documento]).length,
+    completos: ls.filter((l) => l.estacoes[E.completos]).length,
     visitasAgendadas: ls.filter((l) => !!l.visita?.agendada_em).length,
     visitasFeitas: ls.filter(visitou).length,
     faltas: ls.reduce((a, l) => a + (l.visita?.no_shows ?? 0), 0),
