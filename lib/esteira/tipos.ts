@@ -6,9 +6,11 @@
 // produção: do lead captado à venda, e onde cada lead está parado.
 // Os leads vêm do Aton Core (lib/esteira/fonte.ts); aqui só se soma e desenha.
 //
-// Visita fora da fila (04/12/2026, Murillo): a visita pode ser agendada e feita
-// antes do crédito aprovado, então ela sai da sequência da esteira (FILA) e
-// ganha um bloco próprio, com agendamento, comparecimento e falta.
+// O caminho bate com o quadro (07/12/2026, Murillo): de documentos completos em
+// diante o Core conta a coluna atual do card no Kanban. A visita voltou para a
+// FILA: crédito aprovado, visita agendada, visita feita, em negociação e venda
+// (visita agendada conta crédito aprovado). O bloco Visitas continua com
+// agendamento, comparecimento e falta.
 
 export type OrigemEsteira = "formulario" | "whatsapp" | "indicacao" | "sem_origem";
 
@@ -96,13 +98,16 @@ export const ESTACOES: { nome: string; fase: FaseEsteira }[] = [
   { nome: "Crédito aprovado", fase: "Venda" },
   { nome: "Visita feita", fase: "Venda" },
   { nome: "Venda", fase: "Venda" },
+  // 07/12/2026: entram no fim do vetor para os índices de antes não mudarem; a ordem do caminho é a da FILA.
+  { nome: "Visita agendada", fase: "Venda" },
+  { nome: "Em negociação", fase: "Venda" },
 ];
 
 /** Índices das estações, para o código não espalhar número solto. */
-export const E = { lead: 0, conversa: 1, renda: 2, perguntas: 3, simulacao: 4, aceite: 5, documento: 6, completos: 7, aprovado: 8, visita: 9, venda: 10 } as const;
+export const E = { lead: 0, conversa: 1, renda: 2, perguntas: 3, simulacao: 4, aceite: 5, documento: 6, completos: 7, aprovado: 8, visita: 9, venda: 10, visitaAgendada: 11, negociacao: 12 } as const;
 
-/** A sequência da esteira, na ordem. A visita feita (E.visita) fica de fora: não tem lugar fixo no caminho. */
-export const FILA: number[] = [E.lead, E.conversa, E.renda, E.perguntas, E.simulacao, E.aceite, E.documento, E.completos, E.aprovado, E.venda];
+/** A sequência da esteira, na ordem: quem chegou a uma estação passou pelas anteriores. */
+export const FILA: number[] = [E.lead, E.conversa, E.renda, E.perguntas, E.simulacao, E.aceite, E.documento, E.completos, E.aprovado, E.visitaAgendada, E.visita, E.negociacao, E.venda];
 
 /** Cor por fase (categoria, não estado): família "a" do Design System de dashboards. */
 export const COR_FASE: Record<FaseEsteira, string> = { Atendimento: "#0057FF", Documentos: "#00B4F0", Venda: "#0B2E24" };
@@ -131,11 +136,15 @@ export const METAS = {
   documentosCompletos: { min: 50, ideal: 70 },
   /** % de quem completou os documentos e teve o crédito aprovado pelo correspondente. */
   creditoAprovado: { min: 50, ideal: 70 },
-  /**
-   * % de quem teve o crédito aprovado e assinou o contrato. Desde 04/12/2026 a visita saiu da fila, então a venda
-   * é medida sobre o crédito aprovado (antes: visita 60 a 80% do aprovado e venda 30 a 50% da visita).
-   */
-  venda: { min: 20, ideal: 40 },
+  // 07/12/2026: a visita voltou para o caminho, com em negociação antes da venda. Metas de partida.
+  /** % de quem teve o crédito aprovado e agendou a visita. */
+  visitaAgendada: { min: 60, ideal: 80 },
+  /** % de quem agendou e visitou. */
+  visitaFeita: { min: 60, ideal: 80 },
+  /** % de quem visitou e entrou em negociação. */
+  negociacao: { min: 50, ideal: 70 },
+  /** % de quem negociou e assinou o contrato. */
+  venda: { min: 30, ideal: 50 },
   /** % das visitas com hora marcada em que o lead compareceu: compareceu ÷ (compareceu + faltas). Meta de partida. */
   comparecimento: { min: 60, ideal: 80 },
 } as const;

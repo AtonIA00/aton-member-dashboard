@@ -17,7 +17,7 @@ function textoDoDesfecho(d: string): string {
   return "Saiu da esteira";
 }
 
-/** Última estação da fila a que o lead chegou. A visita feita não conta: ela fica fora da fila. */
+/** Última estação da fila (o caminho, na ordem) a que o lead chegou. */
 export function ultimaDaFila(l: LeadEsteira): number {
   for (let i = FILA.length - 1; i > 0; i--) if (l.estacoes[FILA[i]]) return FILA[i];
   return E.lead;
@@ -25,7 +25,6 @@ export function ultimaDaFila(l: LeadEsteira): number {
 
 /** O lead visitou (estação da visita feita ou resultado "compareceu" na visita)? */
 export const visitou = (l: LeadEsteira) => !!l.estacoes[E.visita] || l.visita?.resultado === "compareceu";
-const visitaEmAberto = (v: VisitaEsteira | null | undefined) => v?.resultado === "aguardando" || v?.resultado === "sem_registro";
 
 export function pontoDoLead(l: LeadEsteira): PontoEsteira {
   if (l.desfecho && !l.desfecho.startsWith("vini")) return { chave: `saiu:${textoDoDesfecho(l.desfecho)}`, texto: textoDoDesfecho(l.desfecho), grupo: "Saída" };
@@ -42,11 +41,10 @@ export function pontoDoLead(l: LeadEsteira): PontoEsteira {
     return { chave: `p6:${doc}`, texto: `Mandou documento e parou em: ${doc}`, grupo: "Documentos" };
   }
   if (u === E.completos) return { chave: "p7", texto: "Documentos completos, em análise de crédito", grupo: "Documentos" };
-  if (u === E.aprovado) {
-    if (visitou(l)) return { chave: "p8v", texto: "Crédito aprovado e visita feita, em negociação", grupo: "Venda" };
-    if (visitaEmAberto(l.visita)) return { chave: "p8a", texto: "Crédito aprovado, com visita agendada", grupo: "Venda" };
-    return { chave: "p8", texto: "Crédito aprovado, sem visita agendada", grupo: "Venda" };
-  }
+  if (u === E.aprovado) return { chave: "p8", texto: "Crédito aprovado, sem visita agendada", grupo: "Venda" };
+  if (u === E.visitaAgendada) return { chave: "p8a", texto: "Com visita agendada", grupo: "Venda" };
+  if (u === E.visita) return { chave: "p8v", texto: "Visita feita", grupo: "Venda" };
+  if (u === E.negociacao) return { chave: "p9", texto: "Em negociação", grupo: "Venda" };
   return { chave: "p10", texto: "Venda fechada", grupo: "Venda" };
 }
 
@@ -222,8 +220,11 @@ export function resumir(leads: LeadEsteira[], dias: number, agora: number): Resu
     { rotulo: "1º documento", valor: pct(chegou[E.documento], chegou[E.aceite]), apoio: `${chegou[E.documento]} de ${chegou[E.aceite]}`, doTotal: doTotal(E.documento), v: taxa(E.documento, E.aceite), ...METAS.primeiroDocumento, unidade: "%" },
     { rotulo: "Documentos completos", valor: pct(chegou[E.completos], chegou[E.documento]), apoio: `${chegou[E.completos]} de ${chegou[E.documento]}`, doTotal: doTotal(E.completos), v: taxa(E.completos, E.documento), ...METAS.documentosCompletos, unidade: "%" },
     { rotulo: "Crédito aprovado", valor: pct(chegou[E.aprovado], chegou[E.completos]), apoio: `${chegou[E.aprovado]} de ${chegou[E.completos]}`, doTotal: doTotal(E.aprovado), v: taxa(E.aprovado, E.completos), ...METAS.creditoAprovado, unidade: "%" },
-    // A visita saiu da fila (04/12/2026): a venda é medida sobre o crédito aprovado, e a visita tem bloco próprio.
-    { rotulo: "Venda", valor: pct(chegou[E.venda], chegou[E.aprovado]), apoio: `${chegou[E.venda]} de ${chegou[E.aprovado]}`, doTotal: doTotal(E.venda), v: taxa(E.venda, E.aprovado), ...METAS.venda, unidade: "%" },
+    // 07/12/2026: a visita voltou para o caminho, como no quadro. Cada cartão é sobre o anterior.
+    { rotulo: "Visita agendada", valor: pct(chegou[E.visitaAgendada], chegou[E.aprovado]), apoio: `${chegou[E.visitaAgendada]} de ${chegou[E.aprovado]}`, doTotal: doTotal(E.visitaAgendada), v: taxa(E.visitaAgendada, E.aprovado), ...METAS.visitaAgendada, unidade: "%" },
+    { rotulo: "Visita feita", valor: pct(chegou[E.visita], chegou[E.visitaAgendada]), apoio: `${chegou[E.visita]} de ${chegou[E.visitaAgendada]}`, doTotal: doTotal(E.visita), v: taxa(E.visita, E.visitaAgendada), ...METAS.visitaFeita, unidade: "%" },
+    { rotulo: "Em negociação", valor: pct(chegou[E.negociacao], chegou[E.visita]), apoio: `${chegou[E.negociacao]} de ${chegou[E.visita]}`, doTotal: doTotal(E.negociacao), v: taxa(E.negociacao, E.visita), ...METAS.negociacao, unidade: "%" },
+    { rotulo: "Venda", valor: pct(chegou[E.venda], chegou[E.negociacao]), apoio: `${chegou[E.venda]} de ${chegou[E.negociacao]}`, doTotal: doTotal(E.venda), v: taxa(E.venda, E.negociacao), ...METAS.venda, unidade: "%" },
   ];
 
   // Onde os leads estão parados (a soma fecha no total).
