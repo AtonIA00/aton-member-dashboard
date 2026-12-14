@@ -1,7 +1,7 @@
 import { AdIdentity, type HmacParams } from "@/components/dashboard/AdsPerformanceTable";
 import type { RetargetMeta } from "@/lib/meta-ads";
 import { ROTULO_ETAPA, type RetomadaEsteira } from "@/lib/esteira/tipos";
-import { contarVoltas, porAnuncioRetarget, porSituacaoDaVolta, ROTULO_SITUACAO_VOLTA, situacaoDaVolta } from "@/lib/esteira/retarget";
+import { contarVoltas, porAnuncioRetarget, porSituacaoDaVolta, ROTULO_SITUACAO_VOLTA, separarVoltasDoRetarget, situacaoDaVolta } from "@/lib/esteira/retarget";
 import { diaHora, duracao, inteiro, pct, reais } from "@/lib/esteira/resumo";
 
 // Painel do retarget do Aton Launch (14/12/2026, Murillo): quem já é lead e
@@ -32,7 +32,8 @@ const etapa = (e: string | null) => (e ? ROTULO_ETAPA[e] ?? e : "sem dado");
 /** Último trecho do nome do anúncio ("... | SEM FUNDO"): o que separa as versões quando o nome é cortado. */
 const versao = (nome: string | null) => (nome && nome.includes("|") ? nome.split("|").pop()?.trim() ?? "" : "");
 
-export function RetargetPainel({ retomadas, meta, periodo, custoMqlCaptacao, hmac }: Props) {
+export function RetargetPainel({ retomadas: todas, meta, periodo, custoMqlCaptacao, hmac }: Props) {
+  const { doRetarget: retomadas, outros } = separarVoltasDoRetarget(todas, meta ? meta.anuncioIds : null);
   if (!meta && retomadas.length === 0) return null;
   const c = contarVoltas(retomadas);
   const situacoes = porSituacaoDaVolta(retomadas);
@@ -191,6 +192,13 @@ export function RetargetPainel({ retomadas, meta, periodo, custoMqlCaptacao, hma
       <p className="es-nota">
         Voltaram: o agente reconhece a volta pelo cartão do anúncio ou pela mensagem pronta do anúncio. Conversas iniciadas é a contagem da própria Meta e pode
         diferir. MQL recuperado: completou os documentos depois da volta; quem já estava completo não conta.
+        {outros.length > 0 && (
+          <>
+            {" "}
+            {outros.length === 1 ? "1 lead antigo voltou" : `${outros.length} leads antigos voltaram`} por anúncio de captação no período e fica{outros.length === 1 ? "" : "m"} fora desta conta.
+          </>
+        )}
+        {!meta && " Sem a Meta agora: as voltas por qualquer anúncio aparecem aqui."}
       </p>
     </section>
   );

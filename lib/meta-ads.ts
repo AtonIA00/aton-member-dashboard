@@ -2244,6 +2244,8 @@ export type RetargetMeta = {
   /** Conversas iniciadas por anúncio (messaging_conversation_started_7d da Meta). */
   conversasPorAnuncio: Record<string, number>;
   campanhas: { id: string; nome: string | null }[];
+  /** Todos os anúncios das campanhas de retarget, com ou sem entrega no período (separa a volta pelo retarget da volta por outro anúncio). */
+  anuncioIds: string[];
   gasto: number;
   impressoes: number;
   /** Pessoas alcançadas no período (somado entre as campanhas). */
@@ -2293,6 +2295,12 @@ export async function getRetargetForWorkspace(workspaceId: string, range: DateRa
       }),
     );
     if (partes.some((p) => !p)) return null;
+    // Anúncios da campanha pela estrutura (não pelo insight): o anúncio sem entrega ainda conta como do retarget.
+    const estrutura = await Promise.all(
+      contas.flatMap((c) => c.ids).map((id) => fetchJson(`${G}/${id}/ads?fields=id&limit=200&${tokenParam}`).catch(() => null)),
+    );
+    const anuncioIds = new Set<string>();
+    for (const e of estrutura) for (const a of ((e?.data as Array<Record<string, unknown>> | undefined) ?? [])) if (a.id) anuncioIds.add(String(a.id));
     const linhas = (j: Record<string, unknown>) => (j.data as Array<Record<string, unknown>> | undefined) ?? [];
     const byAdId = new Map<string, MetaAdInsight>();
     const conversasPorAnuncio: Record<string, number> = {};
@@ -2334,6 +2342,7 @@ export async function getRetargetForWorkspace(workspaceId: string, range: DateRa
           p75: 0,
         });
         conversasPorAnuncio[adId] = pickActionType(r.actions, ACAO_CONVERSA);
+        anuncioIds.add(adId);
       }
     }
     // Miniaturas: cosmético, falha não derruba o painel.
@@ -2345,7 +2354,7 @@ export async function getRetargetForWorkspace(workspaceId: string, range: DateRa
       }
     }
     const anuncios = toTablePayload({ actId: contas[0].act, accountName: null, currency, byAdId, totalSpend: gasto, totalImpressions: impressoes, totalLinkClicks: cliques });
-    return { anuncios, conversasPorAnuncio, campanhas, gasto, impressoes, alcance, cliques, conversas };
+    return { anuncios, conversasPorAnuncio, campanhas, anuncioIds: [...anuncioIds], gasto, impressoes, alcance, cliques, conversas };
   })();
 
   const deadline = new Promise<null>((resolve) => setTimeout(() => resolve(null), DEADLINE_MS));
