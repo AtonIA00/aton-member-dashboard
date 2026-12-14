@@ -1,13 +1,15 @@
 import { PERIOD_LABEL, hojeEmBrasilia, resolvePeriod, type PeriodKey } from "@/lib/period";
 import type { Tier } from "@/lib/access";
 import { isTonEnabledForTier } from "@/lib/ton/auth";
-import { getMetaAdsForWorkspace, toTablePayload, type MetaAdsForTable } from "@/lib/meta-ads";
+import { getMetaAdsForWorkspace, getRetargetForWorkspace, toTablePayload, type MetaAdsForTable, type RetargetMeta } from "@/lib/meta-ads";
+import { E } from "@/lib/esteira/tipos";
 import { diasDoPeriodo, type EsteiraDoCore } from "@/lib/esteira/fonte";
 import { AtonLogo } from "@/components/brand/AtonLogo";
 import { PeriodPicker } from "@/components/dashboard/PeriodPicker";
 import { AtualizarButton } from "@/components/AtualizarButton";
 import { TabSwitcher } from "@/components/dashboard/TabSwitcher";
 import { EsteiraPainel } from "./EsteiraPainel";
+import { RetargetPainel } from "./RetargetPainel";
 import type { HmacParams } from "@/components/dashboard/AdsPerformanceTable";
 import "./esteira.css";
 
@@ -48,13 +50,21 @@ export async function EsteiraView({ workspaceId, workspaceName, tier, periodKey,
   const primeiroDia = esteira.leads.length ? hojeEmBrasilia(new Date(esteira.leads.reduce((m, l) => (l.criado_em < m ? l.criado_em : m), esteira.leads[0].criado_em))) : hoje;
   const rangeDaMidia = range.from ? range : { from: primeiroDia, to: range.to ?? hoje };
 
-  let metaAds: MetaAdsForTable | null = null;
-  try {
-    const m = await getMetaAdsForWorkspace(workspaceId, rangeDaMidia, ids);
-    metaAds = m ? toTablePayload(m) : null;
-  } catch (e) {
-    console.error("[esteira] meta-ads falhou (seguindo sem custo e sem vídeo)", { workspaceId, error: e instanceof Error ? e.message : String(e) });
-  }
+  // Retarget (14/12/2026): campanhas de quem já é lead, fora do custo da esteira, com painel próprio.
+  const [m, retarget] = await Promise.all([
+    getMetaAdsForWorkspace(workspaceId, rangeDaMidia, ids).catch((e) => {
+      console.error("[esteira] meta-ads falhou (seguindo sem custo e sem vídeo)", { workspaceId, error: e instanceof Error ? e.message : String(e) });
+      return null;
+    }),
+    getRetargetForWorkspace(workspaceId, range).catch((e): RetargetMeta | null => {
+      console.error("[esteira] retarget falhou (painel só com as voltas do Core)", { workspaceId, error: e instanceof Error ? e.message : String(e) });
+      return null;
+    }),
+  ]);
+  const metaAds: MetaAdsForTable | null = m ? toTablePayload(m) : null;
+  // Custo por MQL da captação, sem filtro (o mesmo do bloco de custo): base de comparação do retarget.
+  const mqls = esteira.leads.filter((l) => l.estacoes[E.completos]).length;
+  const custoMqlCaptacao = metaAds && mqls ? metaAds.totalSpend / mqls : null;
 
   const periodo = periodKey === "custom" && range.from && range.to ? `${fmtBr(range.from)} a ${fmtBr(range.to)}` : PERIOD_LABEL[periodKey];
 
@@ -85,6 +95,14 @@ export async function EsteiraView({ workspaceId, workspaceName, tier, periodKey,
           dias={diasDoPeriodo(range, esteira.leads)}
           periodo={periodo}
           truncado={esteira.truncado}
+          hmac={{ workspace_id: hmac.workspace_id, user_id: hmac.user_id, timestamp: hmac.timestamp, signature: hmac.signature }}
+        />
+
+        <RetargetPainel
+          retomadas={esteira.retomadas}
+          meta={retarget}
+          periodo={periodo}
+          custoMqlCaptacao={custoMqlCaptacao}
           hmac={{ workspace_id: hmac.workspace_id, user_id: hmac.user_id, timestamp: hmac.timestamp, signature: hmac.signature }}
         />
 

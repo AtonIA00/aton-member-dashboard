@@ -1,6 +1,6 @@
 import "server-only";
 import { hojeEmBrasilia, type DateRange } from "@/lib/period";
-import type { LeadEsteira } from "./tipos";
+import type { LeadEsteira, RetomadaEsteira } from "./tipos";
 
 // Esteira do Aton Launch — leitura dos leads no Aton Core.
 //
@@ -27,12 +27,24 @@ export function isEsteiraWorkspace(workspaceId: string): boolean {
   return ids.includes(workspaceId);
 }
 
-export type EsteiraDoCore = { leads: LeadEsteira[]; geradoEm: string; truncado: boolean };
+export type EsteiraDoCore = {
+  leads: LeadEsteira[];
+  geradoEm: string;
+  truncado: boolean;
+  /** Quem voltou pelo anúncio de retomada no período (Core desde 14/12/2026; Core antigo = []). */
+  retomadas: RetomadaEsteira[];
+};
 
 function leadValido(x: unknown): x is LeadEsteira {
   if (!x || typeof x !== "object") return false;
   const l = x as Record<string, unknown>;
   return typeof l.id === "string" && typeof l.criado_em === "string" && Array.isArray(l.estacoes) && Array.isArray(l.lembretes) && Array.isArray(l.latencias_ms);
+}
+
+function retomadaValida(x: unknown): x is RetomadaEsteira {
+  if (!x || typeof x !== "object") return false;
+  const r = x as Record<string, unknown>;
+  return typeof r.id === "string" && typeof r.voltou_em === "string" && typeof r.docs_depois === "number" && Array.isArray(r.estacoes);
 }
 
 export async function getEsteira(workspaceId: string, range: DateRange): Promise<EsteiraDoCore | null> {
@@ -55,12 +67,14 @@ export async function getEsteira(workspaceId: string, range: DateRange): Promise
       console.error("[esteira] Core respondeu com erro", { workspaceId, status: res.status });
       return null;
     }
-    const j = (await res.json()) as { leads?: unknown; gerado_em?: unknown; truncado?: unknown };
+    const j = (await res.json()) as { leads?: unknown; gerado_em?: unknown; truncado?: unknown; retomadas?: unknown };
     if (!Array.isArray(j.leads) || !j.leads.every(leadValido)) {
       console.error("[esteira] resposta do Core fora do formato", { workspaceId });
       return null;
     }
-    return { leads: j.leads, geradoEm: typeof j.gerado_em === "string" ? j.gerado_em : new Date().toISOString(), truncado: j.truncado === true };
+    // Retomadas fora do formato não derrubam a esteira: o painel do retarget fica vazio.
+    const retomadas = Array.isArray(j.retomadas) ? j.retomadas.filter(retomadaValida) : [];
+    return { leads: j.leads, geradoEm: typeof j.gerado_em === "string" ? j.gerado_em : new Date().toISOString(), truncado: j.truncado === true, retomadas };
   } catch (e) {
     console.error("[esteira] falha ao ler o Core", { workspaceId, error: e instanceof Error ? e.message : String(e) });
     return null;
