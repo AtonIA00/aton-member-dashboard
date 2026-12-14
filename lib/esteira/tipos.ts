@@ -194,3 +194,56 @@ export type FiltrosEsteira = {
 };
 
 export const FILTROS_VAZIOS: FiltrosEsteira = { origem: "", anuncio: "", renda: "", fase: "", situacao: "" };
+
+// ── Retarget (14/12/2026) ───────────────────────────────────────────────────
+// Quem já é lead e voltou pelo anúncio de retomada. O lead que volta é antigo e
+// não entra como lead novo na esteira; o Core manda as voltas numa lista
+// própria, filtrada pelo dia da volta (src/lib/mcmv/retarget-regra.ts do Core).
+
+export type RetomadaEsteira = {
+  id: string;
+  nome: string | null;
+  telefone_final: string;
+  /** Quando o lead chegou pela primeira vez. */
+  criado_em: string;
+  /** Primeira volta pelo anúncio no período. */
+  voltou_em: string;
+  voltas: number;
+  /** Como a volta foi reconhecida: cartão do anúncio ou mensagem pronta. */
+  por: "anuncio" | "mensagem";
+  anuncio_id: string | null;
+  horas_parado: number | null;
+  /** enviada = boas-vindas da etapa; sem_texto = a etapa não tinha o que dizer; nao = com o Vini, encerrado ou parado há menos de 12 h. */
+  boas_vindas: "enviada" | "sem_texto" | "nao";
+  etapa_ao_voltar: string | null;
+  etapa_agora: string | null;
+  docs_ao_voltar: number;
+  docs_depois: number;
+  docs_total: number;
+  completos_antes: boolean;
+  /** Completou a documentação depois da volta (o MQL recuperado). */
+  completos_depois: boolean;
+  completos_depois_em: string | null;
+  aprovado_depois: boolean;
+  visita_depois: boolean;
+  /** Mensagens do lead da volta em diante (1 = só tocou no anúncio). */
+  mensagens_depois: number;
+  estacoes: boolean[];
+};
+
+/** Nome da coluna do quadro para cada etapa do Core. */
+export const ROTULO_ETAPA: Record<string, string> = {
+  E0_entrada: "Entrada",
+  E1_qualificacao: "Qualificação",
+  E2_simulacao: "Simulação",
+  E3_documentos: "Documentos",
+  E4_analise: "Análise de crédito",
+  E5b_pendencia: "Pendência de documentos",
+  E5c_pendencia_financeira: "Pendência financeira",
+  E5_aprovado: "Aprovado",
+  E6_visita: "Visita feita",
+  E7_negociacao: "Em negociação",
+  E8_venda: "Venda",
+  vini: "Com o Vini",
+  encerrada: "Encerrada",
+};

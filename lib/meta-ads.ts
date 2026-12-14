@@ -99,6 +99,10 @@ type AccountRow = {
    *  conta COMPARTILHADA (o dono roda outros produtos na mesma conta).
    *  null/vazio = padrão: o investimento é o da conta inteira. */
   campanhas_excluidas: string[] | null;
+  /** Campanhas de retarget de quem já é lead (por ID). Têm painel próprio
+   *  (getRetargetForWorkspace); para saírem do custo de captação, o id vai
+   *  também em campanhas_excluidas. null/vazio = sem retarget. */
+  campanhas_retarget: string[] | null;
 };
 const accountCache = new Map<string, { ts: number; rows: AccountRow[] }>();
 const ACCOUNT_TTL = 10 * 60_000;
@@ -116,7 +120,7 @@ async function getAccountsForWorkspace(workspaceId: string): Promise<AccountRow[
   const supabase = getSupabaseAdmin();
   const { data, error } = await supabase
     .from("wa_meta_ads_accounts")
-    .select("act_id, account_name, campanhas_excluidas")
+    .select("act_id, account_name, campanhas_excluidas, campanhas_retarget")
     .eq("uchat_workspace_id", workspaceId)
     .eq("enabled", true)
     .order("principal", { ascending: false })
@@ -148,6 +152,9 @@ export function invalidarMetaAds(workspaceId: string): void {
   }
   for (const k of coreCache.keys()) {
     if (k.startsWith(`${workspaceId}|`)) coreCache.delete(k);
+  }
+  for (const k of retargetCache.keys()) {
+    if (k.startsWith(`${workspaceId}|`)) retargetCache.delete(k);
   }
 }
 
@@ -2220,6 +2227,132 @@ export async function getAdPreviewForWorkspace(
     });
   }
   return null;
+}
+
+// ── Retarget de quem já é lead (14/12/2026) ────────────────────────────────
+// Campanhas de retarget (wa_meta_ads_accounts.campanhas_retarget, por ID)
+// falam com quem já é lead: não trazem lead novo, então ficam fora do custo da
+// esteira (o id vai também em campanhas_excluidas) e têm painel próprio. O
+// resultado delas é a volta do lead antigo, que o Core mede; daqui sai o lado
+// da Meta: gasto, alcance, cliques e conversas iniciadas, no total e por
+// anúncio. Mesmo orçamento de tempo da camada de custo: estourou, null e o
+// painel mostra só o lado do Core.
+
+export type RetargetMeta = {
+  /** Anúncios das campanhas de retarget no formato da tabela (miniatura e prévia no AdIdentity). */
+  anuncios: MetaAdsForTable;
+  /** Conversas iniciadas por anúncio (messaging_conversation_started_7d da Meta). */
+  conversasPorAnuncio: Record<string, number>;
+  campanhas: { id: string; nome: string | null }[];
+  gasto: number;
+  impressoes: number;
+  /** Pessoas alcançadas no período (somado entre as campanhas). */
+  alcance: number;
+  cliques: number;
+  conversas: number;
+};
+
+const retargetCache = new Map<string, { ts: number; data: RetargetMeta | null }>();
+const ACAO_CONVERSA = "onsite_conversion.messaging_conversation_started_7d";
+
+export async function getRetargetForWorkspace(workspaceId: string, range: DateRange): Promise<RetargetMeta | null> {
+  if (!isMetaAdsEnabled()) return null;
+  const token = process.env.META_SYSTEM_USER_TOKEN;
+  if (!token) return null;
+  const contas = (await getAccountsForWorkspace(workspaceId))
+    .map((c) => ({ act: c.act_id, ids: [...new Set((c.campanhas_retarget ?? []).map((s) => s.trim()).filter((s) => /^\d{5,25}$/.test(s)))] }))
+    .filter((c) => c.ids.length > 0);
+  if (contas.length === 0) return null;
+
+  // "Todo período" = a vida inteira da campanha (o filtro já é só o retarget).
+  const since = range.from;
+  const until = range.to ?? hojeEmBrasilia();
+  const rangeParam = since ? `time_range=${encodeURIComponent(JSON.stringify({ since, until }))}` : "date_preset=maximum";
+  const cacheKey = `${workspaceId}|${contas.map((c) => `${c.act}:${c.ids.slice().sort().join(",")}`).join(";")}|${since ?? "max"}|${since ? until : "max"}`;
+  const hit = retargetCache.get(cacheKey);
+  if (hit && Date.now() - hit.ts < (hit.data ? INSIGHTS_TTL : NEGATIVE_TTL)) return hit.data;
+
+  const G = "https://graph.facebook.com/v21.0";
+  const tokenParam = `access_token=${encodeURIComponent(token)}`;
+  const work = (async (): Promise<RetargetMeta | null> => {
+    const partes = await Promise.all(
+      contas.map(async (c) => {
+        const filt = encodeURIComponent(JSON.stringify([{ field: "campaign.id", operator: "IN", value: c.ids }]));
+        const [camp, ads] = await Promise.all([
+          fetchJson(
+            `${G}/${c.act}/insights?level=campaign&${rangeParam}&filtering=${filt}` +
+              `&fields=campaign_id,campaign_name,spend,impressions,reach,inline_link_clicks,actions,account_currency&limit=100&${tokenParam}`,
+          ),
+          fetchJson(
+            `${G}/${c.act}/insights?level=ad&${rangeParam}&filtering=${filt}` +
+              `&fields=ad_id,ad_name,campaign_name,spend,impressions,inline_link_clicks,inline_link_click_ctr,` +
+              `cost_per_inline_link_click,cpm,account_currency,actions&limit=200&${tokenParam}`,
+          ),
+        ]);
+        return camp && ads ? { camp, ads } : null;
+      }),
+    );
+    if (partes.some((p) => !p)) return null;
+    const linhas = (j: Record<string, unknown>) => (j.data as Array<Record<string, unknown>> | undefined) ?? [];
+    const byAdId = new Map<string, MetaAdInsight>();
+    const conversasPorAnuncio: Record<string, number> = {};
+    const campanhas: RetargetMeta["campanhas"] = [];
+    let gasto = 0;
+    let impressoes = 0;
+    let alcance = 0;
+    let cliques = 0;
+    let conversas = 0;
+    let currency = "BRL";
+    for (const p of partes as Array<{ camp: Record<string, unknown>; ads: Record<string, unknown> }>) {
+      for (const r of linhas(p.camp)) {
+        campanhas.push({ id: String(r.campaign_id ?? ""), nome: (r.campaign_name as string) ?? null });
+        gasto += num(r.spend);
+        impressoes += num(r.impressions);
+        alcance += num(r.reach);
+        cliques += num(r.inline_link_clicks);
+        conversas += pickActionType(r.actions, ACAO_CONVERSA);
+        currency = (r.account_currency as string) || currency;
+      }
+      for (const r of linhas(p.ads)) {
+        const adId = String(r.ad_id ?? "").trim();
+        if (!adId) continue;
+        byAdId.set(adId, {
+          adId,
+          adName: (r.ad_name as string) ?? null,
+          campaignName: (r.campaign_name as string) ?? null,
+          spend: num(r.spend),
+          impressions: num(r.impressions),
+          linkClicks: num(r.inline_link_clicks),
+          ctr: num(r.inline_link_click_ctr),
+          cpc: num(r.cost_per_inline_link_click),
+          cpm: num(r.cpm),
+          thumbnailUrl: null,
+          format: "image",
+          duracaoSeg: null,
+          plays: 0,
+          views3s: 0,
+          p75: 0,
+        });
+        conversasPorAnuncio[adId] = pickActionType(r.actions, ACAO_CONVERSA);
+      }
+    }
+    // Miniaturas: cosmético, falha não derruba o painel.
+    if (byAdId.size > 0) {
+      const thumbs = await fetchCreativeThumbs([...byAdId.keys()], token).catch(() => new Map<string, CreativeMeta>());
+      for (const [id, a] of byAdId) {
+        const m = thumbs.get(id);
+        if (m) byAdId.set(id, { ...a, thumbnailUrl: m.thumb, format: m.format, duracaoSeg: m.duracaoSeg });
+      }
+    }
+    const anuncios = toTablePayload({ actId: contas[0].act, accountName: null, currency, byAdId, totalSpend: gasto, totalImpressions: impressoes, totalLinkClicks: cliques });
+    return { anuncios, conversasPorAnuncio, campanhas, gasto, impressoes, alcance, cliques, conversas };
+  })();
+
+  const deadline = new Promise<null>((resolve) => setTimeout(() => resolve(null), DEADLINE_MS));
+  const data = await Promise.race([work, deadline]);
+  if (!data) console.error("[meta-ads] retarget sem dados (erro ou deadline)", { workspaceId });
+  retargetCache.set(cacheKey, { ts: Date.now(), data });
+  return data;
 }
 
 export function toTablePayload(d: MetaAdsData): MetaAdsForTable {
