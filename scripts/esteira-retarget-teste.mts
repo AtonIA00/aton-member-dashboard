@@ -3,7 +3,7 @@
  *   npx tsx scripts/esteira-retarget-teste.mts
  */
 import type { RetomadaEsteira } from "../lib/esteira/tipos";
-import { contarVoltas, porAnuncioRetarget, porSituacaoDaVolta, situacaoDaVolta } from "../lib/esteira/retarget";
+import { contarVoltas, porAnuncioRetarget, porSituacaoDaVolta, separarVoltasDoRetarget, situacaoDaVolta } from "../lib/esteira/retarget";
 
 let falhas = 0;
 const ok = (nome: string, cond: boolean, det = "") => {
@@ -68,6 +68,22 @@ ok("X: fora da campanha, sem gasto", a[3].gasto === null && a[3].voltaram === 1)
 ok("sem anúncio: a volta pela mensagem", a[4].voltaram === 1 && a[4].gasto === null);
 ok("soma das voltas bate", a.reduce((t, x) => t + x.voltaram, 0) === rs.length);
 ok("sem Meta: só linhas do Core", porAnuncioRetarget(rs, []).every((x) => x.gasto === null));
+
+// Separação: volta pelo retarget x volta por anúncio de captação (14/12/2026, 2 leads de E0 tocaram de novo na captação).
+{
+  const r1 = volta({ id: "s1", por: "anuncio", anuncio_id: "111" });
+  const r2 = volta({ id: "s2", por: "anuncio", anuncio_id: "999" });
+  const r3 = volta({ id: "s3", por: "mensagem", anuncio_id: null });
+  const r4 = volta({ id: "s4", por: "anuncio", anuncio_id: null });
+  const s = separarVoltasDoRetarget([r1, r2, r3, r4], ["111", "222"]);
+  ok("separa: anúncio do retarget fica", s.doRetarget.some((x) => x.id === "s1"));
+  ok("separa: mensagem pronta fica", s.doRetarget.some((x) => x.id === "s3"));
+  ok("separa: anúncio de captação sai", s.outros.some((x) => x.id === "s2") && !s.doRetarget.some((x) => x.id === "s2"));
+  ok("separa: cartão sem id de anúncio sai", s.outros.some((x) => x.id === "s4"));
+  ok("separa: soma bate", s.doRetarget.length + s.outros.length === 4);
+  const sem = separarVoltasDoRetarget([r1, r2], null);
+  ok("sem a Meta: tudo fica", sem.doRetarget.length === 2 && sem.outros.length === 0);
+}
 
 console.log(falhas ? `\n${falhas} falha(s)` : "\ntudo certo");
 if (falhas) process.exit(1);

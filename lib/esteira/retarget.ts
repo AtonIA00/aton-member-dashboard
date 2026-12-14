@@ -9,6 +9,20 @@
 
 import type { RetomadaEsteira } from "./tipos";
 
+/**
+ * O Core marca a volta por qualquer anúncio (o lead antigo que toca no cartão de um anúncio de captação também volta).
+ * O painel do retarget conta só a volta pelos anúncios das campanhas de retarget, ou pela mensagem pronta de retomada.
+ * Sem a lista de anúncios (Meta fora), não dá para separar: tudo fica no painel.
+ */
+export function separarVoltasDoRetarget(rs: RetomadaEsteira[], anuncioIds: string[] | null): { doRetarget: RetomadaEsteira[]; outros: RetomadaEsteira[] } {
+  if (!anuncioIds) return { doRetarget: rs, outros: [] };
+  const ids = new Set(anuncioIds);
+  const doRetarget: RetomadaEsteira[] = [];
+  const outros: RetomadaEsteira[] = [];
+  for (const r of rs) (r.por === "mensagem" || (r.anuncio_id !== null && ids.has(r.anuncio_id)) ? doRetarget : outros).push(r);
+  return { doRetarget, outros };
+}
+
 export type SituacaoDaVolta = "antes_dos_documentos" | "sem_documento" | "documentos_parciais" | "completos" | "fora_do_agente";
 
 export const ORDEM_SITUACAO_VOLTA: SituacaoDaVolta[] = ["antes_dos_documentos", "sem_documento", "documentos_parciais", "completos", "fora_do_agente"];
