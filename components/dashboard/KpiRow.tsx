@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Deltas, Kpis } from "@/lib/leads";
-import type { Delta } from "@/lib/deltas";
+import { computeDelta, type Delta } from "@/lib/deltas";
 import { Detalhe } from "@/components/Detalhe";
 import { METAS, VOLUME_MINIMO, type Meta } from "@/lib/metas";
 
@@ -37,7 +37,37 @@ type Props = {
   /** Funil até a venda (Launch e Portovelas, 11/11/2026): o Convertido vira
    *  Agendamentos, seguido de Reunião acontecida e Venda no mesmo strip. */
   funilReuniao?: boolean;
+  /** Só qualifica (iGUi, 17/12/2026): Qualificados no lugar de MQL e Convertido. */
+  funilQualifica?: boolean;
 };
+
+/** Só qualifica (iGUi, 17/12/2026): a IA faz as perguntas e passa o lead à
+ *  consultora; o passado É o lead qualificado e a conversão. Uma coluna só,
+ *  sobre quem respondeu, no lugar de MQL e Convertido (mesma régua do Pulso). */
+function colunaQualificados(kpis: Kpis, anterior: Kpis | null): Coluna {
+  const taxa = (k: Kpis) => (k.interagiram > 0 ? k.agendadoPlus / k.interagiram : 0);
+  const sem = kpis.interagiram === 0;
+  const temAnterior = !!anterior && anterior.interagiram > 0;
+  return {
+    rotulo: "Qualificados",
+    valor: sem ? "—" : pct(taxa(kpis)),
+    apoio: sem
+      ? "ninguém respondeu no período"
+      : `${int(kpis.agendadoPlus)} de ${int(kpis.interagiram)} passados à consultora`,
+    meta: METAS.qualificados,
+    metaValor: sem ? undefined : taxa(kpis),
+    metaBase: kpis.interagiram,
+    delta:
+      !sem && anterior && temAnterior
+        ? computeDelta(taxa(kpis), taxa(anterior), { kind: "percent", orientation: "higher_is_better" })
+        : undefined,
+    valorAnterior: anterior && temAnterior ? pct(taxa(anterior)) : undefined,
+    notas: [
+      "Lead que respondeu às perguntas da IA e foi passado à consultora.",
+      ...(kpis.total > 0 ? [`Sobre o total de leads: ${pct(kpis.agendadoPlus / kpis.total)}`] : []),
+    ],
+  };
+}
 
 function pct(n: number): string {
   return (n * 100).toFixed(1).replace(".", ",") + "%";
@@ -70,6 +100,7 @@ export function KpiRow({
   deltas,
   temPosAtendimento = false,
   funilReuniao = false,
+  funilQualifica = false,
 }: Props) {
   // Ninguém respondeu: dividir por zero daria 0%, que o assinante leria como
   // "meu atendimento qualifica zero" quando o certo é "não houve conversa".
@@ -138,6 +169,8 @@ export function KpiRow({
     },
   ];
 
+  if (funilQualifica) colunas.splice(2, 2, colunaQualificados(kpis, kpisPrevious));
+
   // Funil até a venda: cada taxa sobre a etapa anterior, como no
   // pós-atendimento, mas no mesmo strip e sem o bloco separado.
   if (funilReuniao) {
@@ -172,7 +205,7 @@ export function KpiRow({
   // quantos compraram?"). Sobre o total de leads, fica no Detalhes. Sem meta:
   // não há histórico para calibrar (o registro começou em 30/09/2026), então
   // não tem régua. Bloco separado porque o guia limita o strip a 5 colunas.
-  const pos: Coluna[] = temPosAtendimento && !funilReuniao
+  const pos: Coluna[] = temPosAtendimento && !funilReuniao && !funilQualifica
     ? [
         {
           rotulo: "Visita feita",

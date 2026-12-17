@@ -327,7 +327,7 @@ function DashboardContent({
       : PERIOD_LABEL[periodKey];
 
   return (
-    <NomenclaturaProvider agendamentos={data.funilReuniao}>
+    <NomenclaturaProvider agendamentos={data.funilReuniao} qualifica={data.funilQualifica}>
       <p className="mt-4 text-sm text-[color:var(--muted-foreground)]">{periodSummary}</p>
 
       {/* FilterBar — só aparece se tem leads no período */}
@@ -352,6 +352,7 @@ function DashboardContent({
             deltas={data.deltas}
             temPosAtendimento={data.temPosAtendimento}
             funilReuniao={data.funilReuniao}
+            funilQualifica={data.funilQualifica}
           />
         </div>
       )}
@@ -413,6 +414,7 @@ function DashboardContent({
               metaAds={metaAds}
               kpis={data.kpisTodos}
               agendamentos={data.funilReuniao}
+              qualifica={data.funilQualifica}
               filtersActive={filtersActive}
               workspaceName={workspaceName}
               periodLabel={periodLabel}

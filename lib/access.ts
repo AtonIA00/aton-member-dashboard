@@ -150,12 +150,17 @@ export type RecursosAssinante = {
   /** KPIs e funil até a venda, sem o rótulo "Convertido": Agendamentos,
    *  Reunião acontecida e Venda (Launch e Portovelas, 11/11/2026). */
   funilReuniao: boolean;
+  /** Só qualifica (iGUi, 17/12/2026): a IA só faz as perguntas e passa o lead
+   *  à consultora. Qualificados (passados ÷ quem respondeu) no lugar de MQL e
+   *  Convertido; funil Leads, Interação, Qualificados. */
+  funilQualifica: boolean;
 };
 
 const RECURSOS_VAZIO: RecursosAssinante = {
   separarAtendimentoModo: false,
   telefonesTeste: [],
   funilReuniao: false,
+  funilQualifica: false,
 };
 const recursosCache = new Map<string, { ts: number; data: RecursosAssinante }>();
 const RECURSOS_TTL_MS = 60_000;
@@ -165,12 +170,13 @@ export async function getRecursosAssinante(workspaceId: string): Promise<Recurso
   if (hit && Date.now() - hit.ts < RECURSOS_TTL_MS) return hit.data;
   const { data, error } = await getSupabaseAdmin()
     .from("wa_member_dashboard_access")
-    .select("separar_atendimento_modo, telefones_teste, funil_reuniao")
+    .select("separar_atendimento_modo, telefones_teste, funil_reuniao, funil_qualifica")
     .eq("uchat_workspace_id", workspaceId)
     .maybeSingle<{
       separar_atendimento_modo: boolean | null;
       telefones_teste: string[] | null;
       funil_reuniao: boolean | null;
+      funil_qualifica: boolean | null;
     }>();
   if (error) {
     console.error("[access] recursos falhou", { workspaceId, message: error.message });
@@ -182,6 +188,7 @@ export async function getRecursosAssinante(workspaceId: string): Promise<Recurso
       .map((t) => String(t).replace(/\D/g, ""))
       .filter(Boolean),
     funilReuniao: data?.funil_reuniao === true,
+    funilQualifica: data?.funil_qualifica === true,
   };
   recursosCache.set(workspaceId, { ts: Date.now(), data: recursos });
   return recursos;

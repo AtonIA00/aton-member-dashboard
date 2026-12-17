@@ -23,6 +23,9 @@ type Props = {
   /** Funil até a venda (Launch e Portovelas): "Agendamentos" no lugar de
    *  "Convertidos" nas colunas, no resumo e no export. */
   agendamentos?: boolean;
+  /** Só qualifica (iGUi): "Qualificados" no lugar de "Convertidos" e sem as
+   *  colunas de MQL (seria um segundo "qualificado"). */
+  qualifica?: boolean;
   /** Filtros ativos → resumo de custo é ocultado (spend é da conta inteira;
    *  comparar com KPIs filtrados distorceria os R$/lead). */
   filtersActive: boolean;
@@ -101,6 +104,7 @@ export function AdsPerformanceTable({
   metaAds,
   kpis,
   agendamentos = false,
+  qualifica = false,
   filtersActive,
   workspaceName,
   periodLabel,
@@ -186,6 +190,7 @@ export function AdsPerformanceTable({
           metaAds={metaAds}
           kpis={kpis}
           agendamentos={agendamentos}
+          qualifica={qualifica}
           workspaceName={workspaceName}
           periodLabel={periodLabel}
           filtersActive={filtersActive}
@@ -196,7 +201,7 @@ export function AdsPerformanceTable({
           Oculto com filtros ativos: o spend é da conta INTEIRA no período —
           dividir por KPIs filtrados inflaria os custos artificialmente. */}
       {metaAds && !filtersActive && (
-        <CostSummaryStrip metaAds={metaAds} kpis={kpis} agendamentos={agendamentos} />
+        <CostSummaryStrip metaAds={metaAds} kpis={kpis} agendamentos={agendamentos} qualifica={qualifica} />
       )}
 
       <div className="max-h-[460px] overflow-auto">
@@ -210,11 +215,12 @@ export function AdsPerformanceTable({
                 {metaAds ? "Anúncio" : "ID Anúncio"}
               </Th>
               <Th col="agendados" sortCol={sortCol} sortDir={sortDir} onClick={toggle} align="right">
-                {agendamentos ? "Agendamentos" : "Convertidos"}
+                {qualifica ? "Qualificados" : agendamentos ? "Agendamentos" : "Convertidos"}
               </Th>
               <Th col="pctAgend" sortCol={sortCol} sortDir={sortDir} onClick={toggle} align="right">
-                {agendamentos ? "% Agendamento" : "% Conversão"}
+                {qualifica ? "% Qualificados" : agendamentos ? "% Agendamento" : "% Conversão"}
               </Th>
+              {!qualifica && (
               <Th
                 col="pctMql"
                 sortCol={sortCol}
@@ -225,6 +231,7 @@ export function AdsPerformanceTable({
               >
                 % MQL
               </Th>
+              )}
               <Th col="pctInteracao" sortCol={sortCol} sortDir={sortDir} onClick={toggle} align="right">
                 % Interação
               </Th>
@@ -242,14 +249,16 @@ export function AdsPerformanceTable({
                   <ThPlain align="right" title="Investimento ÷ leads desta base">
                     CPL
                   </ThPlain>
-                  <ThPlain align="right" title="Investimento ÷ MQLs">
-                    R$/MQL
-                  </ThPlain>
+                  {!qualifica && (
+                    <ThPlain align="right" title="Investimento ÷ MQLs">
+                      R$/MQL
+                    </ThPlain>
+                  )}
                   <ThPlain
                     align="right"
-                    title={agendamentos ? "Investimento ÷ agendamentos" : "Investimento ÷ convertidos"}
+                    title={qualifica ? "Investimento ÷ qualificados" : agendamentos ? "Investimento ÷ agendamentos" : "Investimento ÷ convertidos"}
                   >
-                    {agendamentos ? "R$/Agend." : "R$/Conv."}
+                    {qualifica ? "R$/Qualif." : agendamentos ? "R$/Agend." : "R$/Conv."}
                   </ThPlain>
                 </>
               )}
@@ -287,10 +296,12 @@ export function AdsPerformanceTable({
                   />
                   {r.pctAgendamentoDelta && <DeltaLine delta={r.pctAgendamentoDelta} />}
                 </td>
-                <td className="px-4 py-3 text-right">
-                  <HeatPill v={r.pctMql} thresholds={PCT_MQL_THRESHOLDS} />
-                  {r.pctMqlDelta && <DeltaLine delta={r.pctMqlDelta} />}
-                </td>
+                {!qualifica && (
+                  <td className="px-4 py-3 text-right">
+                    <HeatPill v={r.pctMql} thresholds={PCT_MQL_THRESHOLDS} />
+                    {r.pctMqlDelta && <DeltaLine delta={r.pctMqlDelta} />}
+                  </td>
+                )}
                 <td className="px-4 py-3 text-right">
                   <HeatPill v={r.pctInteracao} thresholds={PCT_INTERACAO_THRESHOLDS} />
                   {r.pctInteracaoDelta && <DeltaLine delta={r.pctInteracaoDelta} />}
@@ -300,6 +311,7 @@ export function AdsPerformanceTable({
                     ad={adOf(r)}
                     row={r}
                     currency={metaAds.currency}
+                    semMql={qualifica}
                   />
                 )}
                 <td className="px-4 py-3 text-right font-bold tabular-nums text-[color:var(--foreground)]">
@@ -333,6 +345,7 @@ function AdsExportButton({
   metaAds,
   kpis,
   agendamentos,
+  qualifica,
   workspaceName,
   periodLabel,
   filtersActive,
@@ -341,6 +354,7 @@ function AdsExportButton({
   metaAds: MetaAdsForTable | null;
   kpis: Kpis;
   agendamentos: boolean;
+  qualifica: boolean;
   workspaceName: string;
   periodLabel: string;
   filtersActive: boolean;
@@ -373,7 +387,7 @@ function AdsExportButton({
         rows,
         metaAds,
         kpis,
-        meta: { workspaceName, periodLabel, filtersActive, agendamentos, exportedAt: new Date() },
+        meta: { workspaceName, periodLabel, filtersActive, agendamentos, qualifica, exportedAt: new Date() },
       };
       if (kind === "xlsx") await mod.exportAdsToXlsx(input);
       else if (kind === "csv") mod.exportAdsToCsv(input);
@@ -506,11 +520,14 @@ function CostSummaryStrip({
   metaAds,
   kpis,
   agendamentos,
+  qualifica,
 }: {
   metaAds: MetaAdsForTable;
   kpis: Kpis;
   agendamentos: boolean;
+  qualifica: boolean;
 }) {
+  const conv = qualifica ? "qualificado" : agendamentos ? "agendamento" : "convertido";
   const c = metaAds.currency;
   const items: { label: string; value: string; sub?: string; accent?: boolean }[] = [
     {
@@ -526,15 +543,19 @@ function CostSummaryStrip({
       value: fmtCostPer(metaAds.totalSpend, kpis.total, c),
       sub: `${kpis.total.toLocaleString("pt-BR")} leads na base`,
     },
+    ...(qualifica
+      ? []
+      : [
+          {
+            label: "Custo por MQL",
+            value: fmtCostPer(metaAds.totalSpend, kpis.mqlSim, c),
+            sub: `${kpis.mqlSim.toLocaleString("pt-BR")} qualificados`,
+          },
+        ]),
     {
-      label: "Custo por MQL",
-      value: fmtCostPer(metaAds.totalSpend, kpis.mqlSim, c),
-      sub: `${kpis.mqlSim.toLocaleString("pt-BR")} qualificados`,
-    },
-    {
-      label: agendamentos ? "Custo por agendamento" : "Custo por convertido",
+      label: `Custo por ${conv}`,
       value: fmtCostPer(metaAds.totalSpend, kpis.agendadoPlus, c),
-      sub: `${kpis.agendadoPlus.toLocaleString("pt-BR")} ${agendamentos ? "agendamentos" : "convertidos"}`,
+      sub: `${kpis.agendadoPlus.toLocaleString("pt-BR")} ${conv}s`,
     },
     {
       label: "CTR médio (link)",
@@ -885,15 +906,18 @@ function MetaCells({
   ad,
   row,
   currency,
+  semMql = false,
 }: {
   ad: AdTuple | undefined;
   row: AdsPerfRow;
   currency: string;
+  /** Só qualifica: sem a coluna R$/MQL. */
+  semMql?: boolean;
 }) {
   if (!ad) {
     return (
       <>
-        {[0, 1, 2, 3, 4, 5].map((i) => (
+        {Array.from({ length: semMql ? 5 : 6 }, (_, i) => i).map((i) => (
           <td key={i} className="px-4 py-3 text-right text-xs text-[color:var(--muted-foreground)]/50">
             —
           </td>
@@ -930,9 +954,11 @@ function MetaCells({
       <td className="whitespace-nowrap px-4 py-3 text-right text-xs tabular-nums text-[color:var(--foreground)]/90">
         {fmtCostPer(spend, row.total, currency)}
       </td>
-      <td className="whitespace-nowrap px-4 py-3 text-right text-xs tabular-nums text-[color:var(--foreground)]/90">
-        {fmtCostPer(spend, row.mqlSim, currency)}
-      </td>
+      {!semMql && (
+        <td className="whitespace-nowrap px-4 py-3 text-right text-xs tabular-nums text-[color:var(--foreground)]/90">
+          {fmtCostPer(spend, row.mqlSim, currency)}
+        </td>
+      )}
       <td className="whitespace-nowrap px-4 py-3 text-right text-xs font-semibold tabular-nums text-[color:var(--foreground)]">
         {fmtCostPer(spend, row.agendados, currency)}
       </td>

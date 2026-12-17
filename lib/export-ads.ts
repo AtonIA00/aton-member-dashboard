@@ -26,6 +26,8 @@ export type AdsExportMeta = {
   filtersActive: boolean;
   /** Funil até a venda: "Agendamentos" no lugar de "Convertidos". */
   agendamentos?: boolean;
+  /** Só qualifica (iGUi): "Qualificados" e sem as colunas de MQL. */
+  qualifica?: boolean;
   exportedAt: Date;
 };
 
@@ -311,10 +313,19 @@ const ROTULO_AGENDAMENTO: Record<string, { header: string; pdfHeader: string }> 
   "R$/Convertido": { header: "R$/Agendamento", pdfHeader: "R$/Agend." },
 };
 
-function activeColumns(hasMeta: boolean, forPdf: boolean, agendamentos = false): AdsColumn[] {
+// Só qualifica (iGUi, 17/12/2026): o passado à consultora é o qualificado.
+const ROTULO_QUALIFICA: Record<string, { header: string; pdfHeader: string }> = {
+  Convertidos: { header: "Qualificados", pdfHeader: "Qualif." },
+  "% Conversão": { header: "% Qualificados", pdfHeader: "% Qualif." },
+  "R$/Convertido": { header: "R$/Qualificado", pdfHeader: "R$/Qualif." },
+};
+const COLUNAS_MQL = new Set(["MQL", "% MQL", "R$/MQL"]);
+
+function activeColumns(hasMeta: boolean, forPdf: boolean, agendamentos = false, qualifica = false): AdsColumn[] {
+  const rotulos = qualifica ? ROTULO_QUALIFICA : agendamentos ? ROTULO_AGENDAMENTO : null;
   return COLUMNS.filter(
-    (c) => (hasMeta || !c.metaOnly) && (!forPdf || c.pdfWidth > 0),
-  ).map((c) => (agendamentos && ROTULO_AGENDAMENTO[c.header] ? { ...c, ...ROTULO_AGENDAMENTO[c.header] } : c));
+    (c) => (hasMeta || !c.metaOnly) && (!forPdf || c.pdfWidth > 0) && !(qualifica && COLUNAS_MQL.has(c.header)),
+  ).map((c) => (rotulos?.[c.header] ? { ...c, ...rotulos[c.header] } : c));
 }
 
 /** Resumo custo × desfecho — mesmos números do strip da tela. */
@@ -322,13 +333,14 @@ function summaryPairs(
   meta: MetaAdsForTable,
   kpis: Kpis,
   agendamentos = false,
+  qualifica = false,
 ): Array<{ label: string; value: string; sub: string }> {
   const c = meta.currency;
-  const conv = agendamentos ? "agendamento" : "convertido";
+  const conv = qualifica ? "qualificado" : agendamentos ? "agendamento" : "convertido";
   return [
     { label: "Investimento", value: money(meta.totalSpend, c), sub: meta.googleSpend ? `Meta ${money(meta.totalSpend - meta.googleSpend, c)} + Google ${money(meta.googleSpend, c)}` : "Meta Ads no período" },
     { label: "CPL real", value: costPer(meta.totalSpend, kpis.total, c), sub: `${int(kpis.total)} leads na base` },
-    { label: "Custo por MQL", value: costPer(meta.totalSpend, kpis.mqlSim, c), sub: `${int(kpis.mqlSim)} qualificados` },
+    ...(qualifica ? [] : [{ label: "Custo por MQL", value: costPer(meta.totalSpend, kpis.mqlSim, c), sub: `${int(kpis.mqlSim)} qualificados` }]),
     { label: `Custo por ${conv}`, value: costPer(meta.totalSpend, kpis.agendadoPlus, c), sub: `${int(kpis.agendadoPlus)} ${conv}s` },
     {
       label: "CTR médio (link)",
@@ -395,7 +407,7 @@ function argb(hex: string): string {
 
 export async function exportAdsToXlsx({ rows, metaAds, kpis, meta }: AdsExportInput): Promise<void> {
   const ExcelJS = (await import("exceljs")).default;
-  const cols = activeColumns(!!metaAds, false, meta.agendamentos);
+  const cols = activeColumns(!!metaAds, false, meta.agendamentos, meta.qualifica);
   const ctx: Ctx = { meta: metaAds, currency: metaAds?.currency ?? "BRL" };
 
   const wb = new ExcelJS.Workbook();
@@ -491,7 +503,7 @@ export async function exportAdsToXlsx({ rows, metaAds, kpis, meta }: AdsExportIn
     rs.getCell("A2").value = subtitleLine(rows, meta);
     rs.getCell("A2").font = { name: "Calibri", size: 10, color: { argb: argb(BRAND.muted) } };
     rs.mergeCells("A2:C2");
-    summaryPairs(metaAds, kpis, meta.agendamentos).forEach((p, i) => {
+    summaryPairs(metaAds, kpis, meta.agendamentos, meta.qualifica).forEach((p, i) => {
       const row = rs.getRow(4 + i);
       row.getCell(1).value = p.label;
       row.getCell(1).font = { name: "Calibri", bold: true, size: 10, color: { argb: argb(BRAND.ink) } };
@@ -535,7 +547,7 @@ function csvField(raw: string, guard: boolean, sep: string): string {
 
 export function exportAdsToCsv({ rows, metaAds, meta }: AdsExportInput): void {
   const sep = ";"; // Excel pt-BR
-  const cols = activeColumns(!!metaAds, false, meta.agendamentos);
+  const cols = activeColumns(!!metaAds, false, meta.agendamentos, meta.qualifica);
   const ctx: Ctx = { meta: metaAds, currency: metaAds?.currency ?? "BRL" };
   const lines: string[] = [cols.map((c) => csvField(c.header, false, sep)).join(sep)];
   for (const r of rows) {
@@ -733,7 +745,7 @@ export async function exportAdsToPdf({ rows, metaAds, kpis, meta }: AdsExportInp
   // Omitido com filtros ativos, pelo mesmo motivo da tela: o investimento é
   // da conta INTEIRA no período, dividir por KPIs filtrados infla os custos.
   if (metaAds && !meta.filtersActive) {
-    const pairs = summaryPairs(metaAds, kpis, meta.agendamentos);
+    const pairs = summaryPairs(metaAds, kpis, meta.agendamentos, meta.qualifica);
     const gap = 2.5;
     const cardW = (pageW - M * 2 - gap * (pairs.length - 1)) / pairs.length;
     const cardH = 17;
@@ -776,7 +788,7 @@ export async function exportAdsToPdf({ rows, metaAds, kpis, meta }: AdsExportInp
   }
 
   // ── Tabela ───────────────────────────────────────────────────────────────
-  const cols = activeColumns(!!metaAds, true, meta.agendamentos);
+  const cols = activeColumns(!!metaAds, true, meta.agendamentos, meta.qualifica);
   const ctx: Ctx = { meta: metaAds, currency: metaAds?.currency ?? "BRL" };
   const totalW = cols.reduce((s, c) => s + c.pdfWidth, 0);
   const avail = pageW - M * 2;
