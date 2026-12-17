@@ -180,6 +180,8 @@ export type DashboardData = {
   /** Funil até a venda sem o rótulo "Convertido" (Launch e Portovelas):
    *  Agendamentos, Reunião acontecida e Venda no strip, no funil e na tabela. */
   funilReuniao: boolean;
+  /** Só qualifica (iGUi): funil Leads, Interação, Qualificados. */
+  funilQualifica: boolean;
   /** Perdas do recorte por etapa e motivo (marcos do CRM). null fora do
    *  funil até a venda. */
   perdas: PerdaEtapa[] | null;
@@ -494,7 +496,9 @@ export async function getDashboardData(
     kpisPrevious,
     deltas,
     temPosAtendimento,
-    funnel: recursos.funilReuniao
+    funnel: recursos.funilQualifica
+      ? computeFunnelQualifica(currentFiltered)
+      : recursos.funilReuniao
       ? computeFunnelReuniao(currentFiltered)
       : computeFunnel(currentFiltered, temPosAtendimento),
     adsPerformance,
@@ -511,6 +515,7 @@ export async function getDashboardData(
     separarAtendimentoModo: separarModo,
     kpisTodos: separarModo ? computeKpis(currentFiltered, comDatas) : kpis,
     funilReuniao: recursos.funilReuniao,
+    funilQualifica: recursos.funilQualifica,
     perdas: recursos.funilReuniao ? resumirPerdas(currentFiltered) : null,
   };
 }
@@ -617,6 +622,18 @@ export function computeFunnel(leads: LeadRow[], comPosAtendimento = false, comDa
 export function computeFunnelReuniao(leads: LeadRow[]): FunnelStep[] {
   const rotulos = ["Leads", "Interação", "MQL", "Agendamentos", "Reunião acontecida", "Venda"];
   return computeFunnel(leads, true, true).map((s, i) => ({ ...s, label: rotulos[i] ?? s.label }));
+}
+
+/** Só qualifica (iGUi, 17/12/2026): a IA faz as perguntas e passa à
+ *  consultora; o passado é o qualificado. Sem o degrau de MQL (seria um
+ *  segundo "qualificado") e sem pós-atendimento. */
+export function computeFunnelQualifica(leads: LeadRow[]): FunnelStep[] {
+  const [total, interagiram, , passados] = computeFunnel(leads, false, false);
+  return [
+    { ...total, label: "Leads" },
+    { ...interagiram, label: "Interação" },
+    { ...passados, label: "Qualificados" },
+  ];
 }
 
 /** Origem de um lead que não veio de anúncio rastreado. Medido em 07/10/2026,

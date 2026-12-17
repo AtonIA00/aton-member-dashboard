@@ -68,6 +68,9 @@ export const METAS = {
    *  propósito. */
   mqlTotal: { piso: 10, minima: 20, ideal: 30, teto: 60 },
   conversao: { piso: 4, minima: 9, ideal: 15, teto: 22 },
+  /** Só qualifica (iGUi, 17/12/2026): passados à consultora ÷ quem respondeu.
+   *  Mesma régua do Pulso (METAS_SDR_QUALIFICA no Core). */
+  qualificados: { piso: 20, minima: 35, ideal: 50, teto: 70 },
 } as const satisfies Record<string, Meta>;
 
 /** Volume abaixo do qual percentual não significa nada e a meta é escondida.

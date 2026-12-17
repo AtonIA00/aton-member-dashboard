@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { classify, GRUPO_CHIP, STATUS_OPTIONS, type Grupo } from "@/lib/classify";
-import { rotuloGrupo, useAgendamentos } from "@/lib/nomenclatura";
+import { rotuloGrupo, useNomenclatura, type Nomenclatura } from "@/lib/nomenclatura";
 import type { LeadRow } from "@/lib/leads";
 import {
   exportLeadsToCsv,
@@ -89,12 +89,12 @@ function fmtMql(mql: string | null): { label: string; cls: string } {
 
 // Filtro local da tabela (drill-down). Etapa usa o label de exibição
 // ("Convertido" etc.); MQL normaliza Sim/Não/Sem MQL; campanha auto-derivada.
-const leadsTableFields = (agendamentos: boolean): DrilldownField<LeadRow>[] => [
+const leadsTableFields = (modo: Nomenclatura): DrilldownField<LeadRow>[] => [
   {
     key: "etapa",
     label: "Etapa",
     allLabel: "Todas",
-    get: (l) => rotuloGrupo(classify(l.etapa_funil), agendamentos),
+    get: (l) => rotuloGrupo(classify(l.etapa_funil), modo),
   },
   {
     key: "mql",
@@ -127,8 +127,8 @@ export function LeadsTable({
   // Filtro local (drill-down) da lista — dataset inteiro, antes da paginação.
   // Padrão do repo pra tabelas de detalhe; complementar ao FilterBar global
   // (que filtra o dashboard todo server-side). Este só afeta a lista.
-  const agendamentos = useAgendamentos();
-  const fields = useMemo(() => leadsTableFields(agendamentos), [agendamentos]);
+  const modo = useNomenclatura();
+  const fields = useMemo(() => leadsTableFields(modo), [modo]);
   const { filtered, bar } = useTableDrilldown(leads, fields);
 
   const [page, setPage] = useState(0);
@@ -510,7 +510,7 @@ export function LeadsTable({
                         }}
                         title={l.etapa_funil ?? ""}
                       >
-                        {rotuloGrupo(g, agendamentos)}
+                        {rotuloGrupo(g, modo)}
                       </span>
                     )}
                   </td>
@@ -905,7 +905,7 @@ function EditableStatusCell({
   hmac: HmacParams;
   onSaved: () => void;
 }) {
-  const agendamentos = useAgendamentos();
+  const modo = useNomenclatura();
   const [val, setVal] = useState(current ?? "");
   const [busy, setBusy] = useState(false);
   useEffect(() => setVal(current ?? ""), [current]);
@@ -942,10 +942,10 @@ function EditableStatusCell({
       {/* valor atual fora da lista canônica (casing/legado) — mantém visível */}
       {!known && val && <option value={val}>{val} (atual)</option>}
       {grupos.map((gr) => (
-        <optgroup key={gr} label={rotuloGrupo(gr, agendamentos)}>
+        <optgroup key={gr} label={rotuloGrupo(gr, modo)}>
           {STATUS_OPTIONS.filter((o) => o.grupo === gr).map((o) => (
             <option key={o.value} value={o.value}>
-              {agendamentos && o.value === "Agendado" ? "Agendado" : o.label}
+              {o.value === "Agendado" && modo !== "convertido" ? rotuloGrupo("Agendado+", modo) : o.label}
             </option>
           ))}
         </optgroup>
