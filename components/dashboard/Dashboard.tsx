@@ -353,6 +353,7 @@ function DashboardContent({
             temPosAtendimento={data.temPosAtendimento}
             funilReuniao={data.funilReuniao}
             funilQualifica={data.funilQualifica}
+            quemRecebe={data.quemRecebe}
           />
         </div>
       )}

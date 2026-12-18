@@ -23,7 +23,7 @@ import {
 } from "./charts";
 import { computeDelta, type Delta } from "./deltas";
 import { getExcludedLeadIds } from "./lead-exclusions";
-import { getRecursosAssinante } from "./access";
+import { getRecursosAssinante, type QuemRecebe } from "./access";
 import { atendimentoDoLead } from "./filters";
 import { chegouAo, resumirPerdas, type PerdaEtapa } from "./marcos";
 
@@ -182,6 +182,8 @@ export type DashboardData = {
   funilReuniao: boolean;
   /** Só qualifica (iGUi): funil Leads, Interação, Qualificados. */
   funilQualifica: boolean;
+  /** Só qualifica: quem recebe o lead passado (consultora ou corretor). */
+  quemRecebe: QuemRecebe;
   /** Perdas do recorte por etapa e motivo (marcos do CRM). null fora do
    *  funil até a venda. */
   perdas: PerdaEtapa[] | null;
@@ -516,6 +518,7 @@ export async function getDashboardData(
     kpisTodos: separarModo ? computeKpis(currentFiltered, comDatas) : kpis,
     funilReuniao: recursos.funilReuniao,
     funilQualifica: recursos.funilQualifica,
+    quemRecebe: recursos.quemRecebe,
     perdas: recursos.funilReuniao ? resumirPerdas(currentFiltered) : null,
   };
 }
