@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Deltas, Kpis } from "@/lib/leads";
+import type { QuemRecebe } from "@/lib/access";
 import { computeDelta, type Delta } from "@/lib/deltas";
 import { Detalhe } from "@/components/Detalhe";
 import { METAS, VOLUME_MINIMO, type Meta } from "@/lib/metas";
@@ -39,12 +40,20 @@ type Props = {
   funilReuniao?: boolean;
   /** Só qualifica (iGUi, 17/12/2026): Qualificados no lugar de MQL e Convertido. */
   funilQualifica?: boolean;
+  /** Só qualifica: quem recebe o lead passado (consultora na iGUi, corretor na AX7). */
+  quemRecebe?: QuemRecebe;
 };
 
-/** Só qualifica (iGUi, 17/12/2026): a IA faz as perguntas e passa o lead à
- *  consultora; o passado É o lead qualificado e a conversão. Uma coluna só,
- *  sobre quem respondeu, no lugar de MQL e Convertido (mesma régua do Pulso). */
-function colunaQualificados(kpis: Kpis, anterior: Kpis | null): Coluna {
+const PASSADO_A: Record<QuemRecebe, string> = {
+  consultora: "à consultora",
+  corretor: "ao corretor",
+};
+
+/** Só qualifica (iGUi, 17/12/2026; AX7, 18/12/2026): a IA faz as perguntas e
+ *  passa o lead à consultora (iGUi) ou ao corretor (AX7); o passado É o lead
+ *  qualificado e a conversão. Uma coluna só, sobre quem respondeu, no lugar de
+ *  MQL e Convertido (mesma régua do Pulso). */
+function colunaQualificados(kpis: Kpis, anterior: Kpis | null, quem: QuemRecebe): Coluna {
   const taxa = (k: Kpis) => (k.interagiram > 0 ? k.agendadoPlus / k.interagiram : 0);
   const sem = kpis.interagiram === 0;
   const temAnterior = !!anterior && anterior.interagiram > 0;
@@ -53,7 +62,7 @@ function colunaQualificados(kpis: Kpis, anterior: Kpis | null): Coluna {
     valor: sem ? "—" : pct(taxa(kpis)),
     apoio: sem
       ? "ninguém respondeu no período"
-      : `${int(kpis.agendadoPlus)} de ${int(kpis.interagiram)} passados à consultora`,
+      : `${int(kpis.agendadoPlus)} de ${int(kpis.interagiram)} passados ${PASSADO_A[quem]}`,
     meta: METAS.qualificados,
     metaValor: sem ? undefined : taxa(kpis),
     metaBase: kpis.interagiram,
@@ -63,7 +72,7 @@ function colunaQualificados(kpis: Kpis, anterior: Kpis | null): Coluna {
         : undefined,
     valorAnterior: anterior && temAnterior ? pct(taxa(anterior)) : undefined,
     notas: [
-      "Lead que respondeu às perguntas da IA e foi passado à consultora.",
+      `Lead que respondeu às perguntas da IA e foi passado ${PASSADO_A[quem]}.`,
       ...(kpis.total > 0 ? [`Sobre o total de leads: ${pct(kpis.agendadoPlus / kpis.total)}`] : []),
     ],
   };
@@ -101,6 +110,7 @@ export function KpiRow({
   temPosAtendimento = false,
   funilReuniao = false,
   funilQualifica = false,
+  quemRecebe = "consultora",
 }: Props) {
   // Ninguém respondeu: dividir por zero daria 0%, que o assinante leria como
   // "meu atendimento qualifica zero" quando o certo é "não houve conversa".
@@ -169,7 +179,7 @@ export function KpiRow({
     },
   ];
 
-  if (funilQualifica) colunas.splice(2, 2, colunaQualificados(kpis, kpisPrevious));
+  if (funilQualifica) colunas.splice(2, 2, colunaQualificados(kpis, kpisPrevious, quemRecebe));
 
   // Funil até a venda: cada taxa sobre a etapa anterior, como no
   // pós-atendimento, mas no mesmo strip e sem o bloco separado.
