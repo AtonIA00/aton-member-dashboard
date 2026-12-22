@@ -47,6 +47,10 @@ export const STATUS_OPTIONS: { grupo: Grupo; label: string; value: string }[] = 
   // pode SAIR do Convertido ao avançar.
   { grupo: "Agendado+", label: "Visita feita", value: "Visita Feita" },
   { grupo: "Agendado+", label: "Vendido", value: "Vendido" },
+  // Agendou e não comprou (EMIVE, 22/12/2026). É perda depois do
+  // agendamento, não antes: segue no Convertido, como a Visita Feita. Conta
+  // como visita só com a data da visita gravada (lib/marcos.ts).
+  { grupo: "Agendado+", label: "Não convertido", value: "Não Convertido" },
   // SDR do Core (Launch, Portovelas, 11/11/2026): a reunião pode ser por
   // vídeo, e a venda chega como "Venda Concluída" pelo quadro da UChat.
   { grupo: "Agendado+", label: "Videochamada feita", value: "Videochamada Feita" },
@@ -71,6 +75,8 @@ const SET_AGENDADO_PLUS = new Set([
   "vendido",
   "venda concluída",
   "venda concluida",
+  "não convertido",
+  "nao convertido",
 ]);
 
 export type PosAtendimento = "visita" | "venda";
@@ -87,6 +93,14 @@ export function posAtendimento(etapaFunil: string | null | undefined): PosAtendi
   // Videochamada conta como visita: as duas são a reunião que aconteceu.
   if (e === "visita feita" || e === "videochamada feita") return "visita";
   return null;
+}
+
+/** Etapa de quem agendou e não comprou (EMIVE). Fora do posAtendimento() de
+ *  propósito: a etapa sozinha não prova a visita (dá para marcar quem desistiu
+ *  antes dela), então quem conta a visita é chegouAo(), pela data gravada. */
+export function naoConvertido(etapaFunil: string | null | undefined): boolean {
+  const e = (etapaFunil ?? "").toLowerCase().trim();
+  return e === "não convertido" || e === "nao convertido";
 }
 
 const SET_DESCARTADO = new Set([
