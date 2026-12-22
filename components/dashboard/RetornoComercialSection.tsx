@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNomenclatura } from "@/lib/nomenclatura";
 import type { GrupoRetorno, RetornoComercial } from "@/lib/retorno-comercial/types";
 
 type HmacParams = {
@@ -77,6 +78,16 @@ function nomeDisplay(nome: string | null, telefone: string | null): string {
 // Agendados dos campos de topo (payload antigo do Core).
 function totalPassados(d: RetornoComercial): number {
   return d.grupos.length ? d.grupos.reduce((s, g) => s + g.total, 0) : d.agendados;
+}
+
+// Só qualifica (iGUi, Showa, AX7): a IA não agenda, e a etapa "Agendado" do CRM
+// quer dizer qualificado e passado ao time (22/12/2026).
+function rotuloDoGrupo(g: GrupoRetorno, qualifica: boolean): string {
+  return qualifica && g.chave === "agendados" ? "Qualificados" : g.rotulo;
+}
+function rotuloDaEtapa(etapa: string | null | undefined, qualifica: boolean): string {
+  const e = etapa ?? "";
+  return qualifica && /^agendad[oa]$/i.test(e.trim()) ? "Qualificado" : e;
 }
 
 export function RetornoComercialSection({ enabled, initialVisible, hmac }: Props) {
@@ -249,6 +260,7 @@ function ReadyView({
   showList: boolean;
   onToggleList: () => void;
 }) {
+  const qualifica = useNomenclatura() === "qualifica";
   // Base "localizados" = quem tem conversa vinculada (exclui gap de dado).
   const localizados = data.retornados + data.aguardando;
   const pctRetornados = localizados > 0 ? Math.round((data.retornados / localizados) * 100) : null;
@@ -297,17 +309,21 @@ function ReadyView({
           <p className="mt-1.5 text-[11px] leading-relaxed text-[color:var(--muted-foreground)]/80">
             {porGrupo
               ? temAguardando
-                ? "Leads passados ao seu time (agendados e pedidos de condições) que ainda não receberam mensagem nem nota do seu time na plataforma. Toque para ver e agir."
+                ? qualifica
+                  ? "Leads qualificados e passados ao seu time que ainda não receberam mensagem nem nota do seu time na plataforma. Toque para ver e agir."
+                  : "Leads passados ao seu time (agendados e pedidos de condições) que ainda não receberam mensagem nem nota do seu time na plataforma. Toque para ver e agir."
                 : "Todos os leads passados ao seu time na janela já receberam um retorno pela plataforma."
               : temAguardando
-                ? "Leads agendados que ainda não receberam mensagem nem nota do seu time na plataforma. Toque para ver e agir."
-                : "Todos os leads agendados na janela já receberam um retorno do time pela plataforma."}
+                ? `Leads ${qualifica ? "qualificados" : "agendados"} que ainda não receberam mensagem nem nota do seu time na plataforma. Toque para ver e agir.`
+                : `Todos os leads ${qualifica ? "qualificados" : "agendados"} na janela já receberam um retorno do time pela plataforma.`}
           </p>
         </button>
 
         {/* Por grupo: um card para cada tipo de passagem ao time. */}
         {porGrupo &&
-          data.grupos.map((g) => <GrupoCard key={g.chave} g={g} slaMin={data.sla_min} />)}
+          data.grupos.map((g) => (
+            <GrupoCard key={g.chave} g={g} rotulo={rotuloDoGrupo(g, qualifica)} slaMin={data.sla_min} />
+          ))}
 
         {/* Payload antigo: retornados + tempo médio dos Agendados. */}
         {!porGrupo && (
@@ -319,7 +335,7 @@ function ReadyView({
           sub={
             data.nao_localizados > 0
               ? `${data.nao_localizados} sem conversa vinculada`
-              : `de ${localizados} agendados`
+              : `de ${localizados} ${qualifica ? "qualificados" : "agendados"}`
           }
           accent="green"
         />
@@ -354,7 +370,7 @@ function ReadyView({
                     <ThMini>Telefone</ThMini>
                     <ThMini>Campanha</ThMini>
                     {comEtapa && <ThMini>Etapa</ThMini>}
-                    <ThMini>{porGrupo ? "Passou ao time em" : "Agendou em"}</ThMini>
+                    <ThMini>{porGrupo || qualifica ? "Passou ao time em" : "Agendou em"}</ThMini>
                   </tr>
                 </thead>
                 <tbody>
@@ -374,7 +390,7 @@ function ReadyView({
                       </td>
                       {comEtapa && (
                         <td className="whitespace-nowrap px-4 py-2.5 text-xs text-[color:var(--foreground)]/90">
-                          {l.etapa ?? ""}
+                          {rotuloDaEtapa(l.etapa, qualifica)}
                         </td>
                       )}
                       <td className="whitespace-nowrap px-4 py-2.5 text-xs text-[color:var(--muted-foreground)] tabular-nums">
@@ -399,7 +415,7 @@ function ReadyView({
 
 // Um grupo de passados ao time: retornados sobre os localizados, quantos
 // ainda aguardam e o tempo médio (mediana em hora útil) daquele grupo.
-function GrupoCard({ g, slaMin }: { g: GrupoRetorno; slaMin: number }) {
+function GrupoCard({ g, rotulo, slaMin }: { g: GrupoRetorno; rotulo: string; slaMin: number }) {
   const localizados = g.retornados + g.aguardando;
   const pct = localizados > 0 ? Math.round((g.retornados / localizados) * 100) : null;
   return (
@@ -409,7 +425,7 @@ function GrupoCard({ g, slaMin }: { g: GrupoRetorno; slaMin: number }) {
         className="absolute left-0 top-0 h-full w-[3px] bg-gradient-to-b from-[#10b981] to-transparent opacity-80"
       />
       <div className="text-[11px] font-semibold uppercase tracking-wider text-[color:var(--muted-foreground)]">
-        {g.rotulo} · {g.total}
+        {rotulo} · {g.total}
       </div>
       <div className="mt-2 font-[family-name:var(--font-montserrat)] text-3xl font-bold leading-none text-[color:var(--foreground)]">
         {pct !== null ? `${g.retornados} (${pct}%)` : String(g.retornados)}
