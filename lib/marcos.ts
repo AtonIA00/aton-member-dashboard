@@ -1,4 +1,4 @@
-import { classify, posAtendimento } from "./classify";
+import { classify, naoConvertido, posAtendimento } from "./classify";
 
 // Marcos do funil até a venda (11/11/2026). A etapa_funil é um campo só e é
 // sobrescrita: o lead que fez a reunião e depois foi para "Não se interessou"
@@ -10,6 +10,10 @@ import { classify, posAtendimento } from "./classify";
 // datas. Nos outros assinantes o Convertido segue a etapa atual: com o
 // gatilho valendo para todos, quem agendou e depois desistiu passaria a
 // contar como convertido, e isso muda o número que eles já acompanham.
+//
+// Exceção: "Não Convertido" (EMIVE, 22/12/2026) é quem agendou e não comprou.
+// A etapa não diz se houve visita, então ali reuniao_em vale para todos: com
+// data, visitou; sem data, só agendou. A etapa nunca vale como venda.
 
 export type MarcosLead = {
   etapa_funil: string | null;
@@ -26,7 +30,8 @@ export function chegouAo(l: MarcosLead, marco: Marco, comDatas: boolean): boolea
   const pos = posAtendimento(l.etapa_funil);
   const venda = pos === "venda" || (comDatas && !!l.venda_em);
   if (marco === "venda") return venda;
-  const reuniao = venda || pos !== null || (comDatas && !!l.reuniao_em);
+  const lerReuniao = comDatas || naoConvertido(l.etapa_funil);
+  const reuniao = venda || pos !== null || (lerReuniao && !!l.reuniao_em);
   if (marco === "reuniao") return reuniao;
   return reuniao || classify(l.etapa_funil) === "Agendado+" || (comDatas && !!l.agendado_em);
 }
