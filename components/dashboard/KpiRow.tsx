@@ -40,19 +40,22 @@ type Props = {
   funilReuniao?: boolean;
   /** Só qualifica (iGUi, 17/12/2026): Qualificados no lugar de MQL e Convertido. */
   funilQualifica?: boolean;
-  /** Só qualifica: quem recebe o lead passado (consultora na iGUi, corretor na AX7). */
+  /** Só qualifica: quem recebe o lead passado (consultora na iGUi, consultor na
+   *  Showa Nature, corretor na AX7). */
   quemRecebe?: QuemRecebe;
 };
 
 const PASSADO_A: Record<QuemRecebe, string> = {
   consultora: "à consultora",
+  consultor: "ao consultor",
   corretor: "ao corretor",
 };
 
-/** Só qualifica (iGUi, 17/12/2026; AX7, 18/12/2026): a IA faz as perguntas e
- *  passa o lead à consultora (iGUi) ou ao corretor (AX7); o passado É o lead
- *  qualificado e a conversão. Uma coluna só, sobre quem respondeu, no lugar de
- *  MQL e Convertido (mesma régua do Pulso). */
+/** Só qualifica (iGUi, 17/12/2026; AX7 e Showa Nature, 18/12/2026): a IA faz as
+ *  perguntas e passa o lead à consultora (iGUi), ao consultor (Showa Nature) ou
+ *  ao corretor (AX7); o passado É o lead qualificado e a conversão. Uma coluna
+ *  só, sobre quem respondeu, no lugar de MQL e Convertido (mesma régua do
+ *  Pulso). */
 function colunaQualificados(kpis: Kpis, anterior: Kpis | null, quem: QuemRecebe): Coluna {
   const taxa = (k: Kpis) => (k.interagiram > 0 ? k.agendadoPlus / k.interagiram : 0);
   const sem = kpis.interagiram === 0;

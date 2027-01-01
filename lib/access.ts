@@ -154,12 +154,18 @@ export type RecursosAssinante = {
    *  à consultora. Qualificados (passados ÷ quem respondeu) no lugar de MQL e
    *  Convertido; funil Leads, Interação, Qualificados. */
   funilQualifica: boolean;
-  /** Quem recebe o lead passado no só qualifica: consultora na iGUi, corretor
-   *  na AX7 (rodízio entre os corretores, 18/12/2026). Só muda o texto. */
+  /** Quem recebe o lead passado no só qualifica: consultora na iGUi, consultor
+   *  na Showa Nature, corretor na AX7 (rodízio entre os corretores,
+   *  18/12/2026). Só muda o texto. */
   quemRecebe: QuemRecebe;
 };
 
-export type QuemRecebe = "consultora" | "corretor";
+export type QuemRecebe = "consultora" | "consultor" | "corretor";
+
+/** Vazio ou valor desconhecido = consultora (o padrão da coluna). */
+function lerQuemRecebe(valor: string | null | undefined): QuemRecebe {
+  return valor === "consultor" || valor === "corretor" ? valor : "consultora";
+}
 
 const RECURSOS_VAZIO: RecursosAssinante = {
   separarAtendimentoModo: false,
@@ -196,7 +202,7 @@ export async function getRecursosAssinante(workspaceId: string): Promise<Recurso
       .filter(Boolean),
     funilReuniao: data?.funil_reuniao === true,
     funilQualifica: data?.funil_qualifica === true,
-    quemRecebe: data?.quem_recebe === "corretor" ? "corretor" : "consultora",
+    quemRecebe: lerQuemRecebe(data?.quem_recebe),
   };
   recursosCache.set(workspaceId, { ts: Date.now(), data: recursos });
   return recursos;

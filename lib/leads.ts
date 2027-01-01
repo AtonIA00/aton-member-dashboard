@@ -182,7 +182,7 @@ export type DashboardData = {
   funilReuniao: boolean;
   /** Só qualifica (iGUi): funil Leads, Interação, Qualificados. */
   funilQualifica: boolean;
-  /** Só qualifica: quem recebe o lead passado (consultora ou corretor). */
+  /** Só qualifica: quem recebe o lead passado (consultora, consultor ou corretor). */
   quemRecebe: QuemRecebe;
   /** Perdas do recorte por etapa e motivo (marcos do CRM). null fora do
    *  funil até a venda. */
